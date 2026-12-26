@@ -37,24 +37,46 @@
     <p class="role"></p>
     <div class="actions">
       <a class="button" href="#work">See the photographs</a>
-      <button class="button quiet" type="button" data-share="site">Share</button>
+      <a class="button quiet" href="#contact">Contact</a>
     </div>
   </div>
 </header>
 
+<section class="intro" hidden><p></p></section>
+
 <main id="work" tabindex="-1">
-  <nav class="tabs" aria-label="Galleries"><div class="tabs-row"></div></nav>
+  <nav class="tabs" aria-label="Galleries"><div class="tabs-row"></div><a class="to-contact" href="#contact">Contact</a></nav>
   <div id="gallery" aria-live="polite"></div>
 </main>
 
-<footer>
-  <p class="foot-name"></p>
-  <div class="actions" id="contact"></div>
-  <button class="button quiet" type="button" id="install" hidden>Install as an app</button>
+<footer id="contact" tabindex="-1">
+  <div class="reach">
+    <h2>Book a shoot</h2>
+    <p class="reach-note">Tell me what you have in mind and when. I will reply to you directly.</p>
+    <div class="actions" id="links"></div>
+  </div>
+  <form id="ask" hidden novalidate>
+    <label>Your name <input name="name" autocomplete="name" maxlength="80" required></label>
+    <label>Phone or email <input name="contact" autocomplete="tel" maxlength="120" required></label>
+    <label>Kind of shoot <select name="shoot"><option value="">Choose one</option></select></label>
+    <label>Date, if you have one <input name="date" type="date"></label>
+    <label class="wide">Message <textarea name="message" rows="4" maxlength="1500"></textarea></label>
+    <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="wide actions">
+      <button class="button" type="submit">Send message</button>
+      <button class="button quiet" type="button" id="ask-wa" hidden>Send on WhatsApp</button>
+    </div>
+    <p class="wide result" role="status"></p>
+  </form>
+  <div class="foot-end">
+    <p class="foot-name"></p>
+    <button class="link" type="button" data-share="site">Share this portfolio</button>
+    <button class="link" type="button" id="install" hidden>Install as an app</button>
+  </div>
 </footer>
 
 <dialog id="viewer" aria-label="Photograph">
-  <div class="stage"><img alt=""></div>
+  <div class="stage"><img alt="" draggable="false"><span class="mark" aria-hidden="true"></span></div>
   <div class="bar">
     <button type="button" data-do="close">Close</button>
     <span class="where"></span>

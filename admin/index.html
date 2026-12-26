@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Portfolio admin</title>
+<link rel="icon" href="../icons/icon-192.png">
+<style>body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; background: #1b1417; color: #f5e9da; font: 18px/1.5 'Hind', 'Segoe UI', system-ui, sans-serif; } a { color: #ffdf9e; }</style>
+</head>
+<body>
+<!-- Google checks who is signed in. Nothing on this page is secret. -->
+<p>Admin page khul raha hai. <a id="go" href="../">Na khule toh yahan tap kijiye</a>.</p>
+<script src="../config.js"></script>
+<script>if (SITE.admin) { document.getElementById('go').href = SITE.admin; location.replace(SITE.admin); }</script>
+</body>
+</html>
