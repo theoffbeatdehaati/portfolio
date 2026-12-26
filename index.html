@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rohit Agrawal, photographer</title>
+<meta name="description" content="Photographs by Rohit Agrawal, a photographer in Bangalore.">
+<meta name="theme-color" content="#1b1417">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rohit Agrawal, photographer">
+<meta property="og:description" content="Photographs by Rohit Agrawal, a photographer in Bangalore.">
+<meta property="og:image" content="https://theoffbeatdehaati.github.io/portfolio/hero-small.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rohit A">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&family=Rozha+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#work">Skip to the photographs</a>
+
+<header class="hero" id="top">
+  <div class="hero-photo">
+    <img src="hero.jpg" srcset="hero-small.jpg 900w, hero.jpg 1500w" sizes="(min-width: 800px) 75vh, 100vw"
+      width="1500" height="2008" fetchpriority="high"
+      alt="A woman in a white shirt holds a tilted lamp and looks up into its light">
+    <div class="dark"></div>
+    <button class="lamp" type="button" aria-pressed="true" aria-label="Lamp" title="Switch the lamp on or off"></button>
+  </div>
+  <div class="hero-text">
+    <h1></h1>
+    <p class="role"></p>
+    <div class="actions">
+      <a class="button" href="#work">See the photographs</a>
+      <button class="button quiet" type="button" data-share="site">Share</button>
+    </div>
+  </div>
+</header>
+
+<main id="work" tabindex="-1">
+  <nav class="tabs" aria-label="Galleries"><div class="tabs-row"></div></nav>
+  <div id="gallery" aria-live="polite"></div>
+</main>
+
+<footer>
+  <p class="foot-name"></p>
+  <div class="actions" id="contact"></div>
+  <button class="button quiet" type="button" id="install" hidden>Install as an app</button>
+</footer>
+
+<dialog id="viewer" aria-label="Photograph">
+  <div class="stage"><img alt=""></div>
+  <div class="bar">
+    <button type="button" data-do="close">Close</button>
+    <span class="where"></span>
+    <button type="button" data-do="prev" aria-label="Previous photograph">Previous</button>
+    <button type="button" data-do="next" aria-label="Next photograph">Next</button>
+    <button type="button" data-share="photo">Share</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
