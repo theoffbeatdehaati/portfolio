@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, title: 100, tab: 100, form: true, motion: true, watermark: true, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -42,6 +42,8 @@
     $('.intro').hidden = !S.intro;
     $('.mark').hidden = !S.watermark;
     const root = document.documentElement;
+    root.classList.toggle('marked', S.watermarkAll);
+    root.style.setProperty('--name', JSON.stringify(S.name));
     ['tile', 'title', 'tab'].forEach(k => root.style.setProperty(`--${k}`, S[k] / 100));
     root.style.setProperty('--cover-x', `${S.coverX}%`);
     root.classList.toggle('motion', moving());
@@ -67,6 +69,25 @@
     document.querySelectorAll('a[href="#contact"]').forEach(a => { a.hidden = !(wa || ig || S.email || (S.form && S.api)); });
   }
   apply({});
+
+  /* ---------- visit counts: what was opened, never who opened it ---------- */
+  let own = false, counted = { visit: false, tabs: [], photos: [] }, unsent = { tabs: [], photos: [] };
+  try { own = !!localStorage.getItem('owner'); counted = JSON.parse(sessionStorage.getItem('counted')) || counted; } catch {}
+  const counting = S.api && !own && window.parent === window && !navigator.webdriver && !/bot|crawl|spider|preview|lighthouse/i.test(navigator.userAgent);
+  const remember = () => { try { sessionStorage.setItem('counted', JSON.stringify(counted)); } catch {} };
+  function opening(kind, what) { // each tab and photo once per visit
+    if (!counting || counted[kind].includes(what)) return;
+    counted[kind].push(what); unsent[kind].push(what); remember();
+  }
+  function sendCounts() {
+    if (!counting || (counted.visit && !unsent.tabs.length && !unsent.photos.length)) return;
+    const body = JSON.stringify({ stats: 1, visit: !counted.visit, ...unsent });
+    counted.visit = true; unsent = { tabs: [], photos: [] }; remember();
+    fetch(S.api, { method: 'POST', body, keepalive: true, mode: 'no-cors', credentials: 'omit' }).catch(() => {});
+  }
+  setTimeout(sendCounts, 8000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendCounts(); });
+  addEventListener('pagehide', sendCounts);
 
   /* ---------- galleries ---------- */
   const findTab = s => s === 'journey' ? journey() : folders.find(f => f.slug === s);
@@ -182,6 +203,7 @@
     $('[data-do=next]').disabled = i === f.photos.length - 1;
     [i + 1, i - 1].forEach(n => { if (f.photos[n]) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = src(f.photos[n], width()); } });
     if (!viewer.open) {
+      opening('photos', p.id);
       const tile = tileOf(p.id), open = () => { if (tile) tile.style.viewTransitionName = ''; big.style.viewTransitionName = 'photo'; viewer.showModal(); };
       if (tile && moving() && document.startViewTransition) {
         tile.style.viewTransitionName = 'photo';
@@ -230,6 +252,7 @@
     if (location.hash && !location.hash.startsWith('#/')) return; // plain in-page links
     let [tab = '', id = ''] = location.hash.slice(2).split(/\/(.*)/s).map(s => { try { return decodeURIComponent(s); } catch { return ''; } });
     if (tab && !findTab(tab)) { tab = ''; id = ''; }
+    if (tab) opening('tabs', findTab(tab).name);
     const first = drawn === null;
     if (redraw === true || drawn !== tab) {
       const moved = drawn !== tab;

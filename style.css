@@ -78,6 +78,7 @@ section + section { margin-top: clamp(48px, 7vw, 96px); }
 /* Each photograph is lit as it comes into view, like the lamp in the opening */
 .motion .rows img { filter: brightness(.3) sepia(.45); transition: filter .9s ease-out; }
 .motion .rows img.lit { filter: none; }
+.marked .rows a::after { content: var(--name); position: absolute; inset: auto 0 12%; text-align: center; white-space: nowrap; font: 400 calc(min(var(--row) * .09, var(--r) * var(--row) * .1))/1 var(--display); color: #fff; opacity: .5; text-shadow: 0 0 8px #000; pointer-events: none; }
 .rows::after { content: ''; flex: 1000 0 0; }
 .note { max-width: 56ch; padding: 40px 0; font-size: 20px; }
 .note .button { margin-top: 18px; }

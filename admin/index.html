@@ -12,6 +12,8 @@
 <!-- Google checks who is signed in. Nothing on this page is secret. -->
 <p>Opening the admin page. <a id="go" href="../">Tap here if it does not open</a>.</p>
 <script src="../config.js"></script>
-<script>if (SITE.admin) { document.getElementById('go').href = SITE.admin; location.replace(SITE.admin); }</script>
+<script>
+try { localStorage.setItem('owner', '1'); } catch {} // the owner's own visits are not counted
+if (SITE.admin) { document.getElementById('go').href = SITE.admin; location.replace(SITE.admin); }</script>
 </body>
 </html>
