@@ -141,6 +141,7 @@ textarea { resize: vertical; }
 .result { min-height: 1.5em; }
 .foot-end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 32px; margin-top: 40px; }
 .foot-name { font: 300 24px/1.2 var(--display); letter-spacing: -.03em; margin-right: auto; }
+.foot-company { flex-basis: 100%; margin-top: 8px; color: var(--dim); font-size: 15px; }
 [hidden] { display: none !important; }
 
 /* One photograph at a time */
