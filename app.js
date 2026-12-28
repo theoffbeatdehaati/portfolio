@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -33,13 +33,28 @@
 
   /* ---------- everything the admin page can change ---------- */
   let coverNow = '';
+  // The intro may use "# heading" and "**strong words**". Everything stays plain text, never HTML.
+  function writeIntro(text) {
+    const box = $('.intro'), curl = t => t.replace(/(\p{L})'(\p{L})/gu, '$1’$2');
+    const strong = t => curl(t).split(/\*\*(.+?)\*\*/s).map((x, i) => i % 2 ? el('strong', { textContent: x }) : x);
+    const parts = String(text || '').replace(/^(#.*)$/gm, '\n$1\n').split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+    const heads = [], body = [];
+    parts.forEach(t => {
+      const h = /^#+\s*(.+)$/s.exec(t), said = /^\*\*([^*]+)\*\*$/s.exec(t);
+      if (h) (body.length ? body : heads).push(el('h2', {}, ...curl(h[1].replace(/\*\*/g, '')).split(/([^.!?]+[.!?]+\s*)/).filter(Boolean).map(t => el('span', { textContent: t }))));
+      else body.push(said ? el('p', { className: 'say', textContent: curl(said[1]) }) : el('p', {}, ...strong(t)));
+    });
+    box.hidden = !parts.length;
+    box.replaceChildren(el('div', { className: 'intro-head' }, ...heads), el('div', { className: 'intro-body' }, ...body));
+    document.querySelectorAll('a[href="#about"]').forEach(a => { a.hidden = !parts.length; });
+  }
   function apply(site) {
     for (const k in site) if (k in S && k !== 'api') S[k] = site[k];
     $('h1').textContent = $('.foot-name').textContent = $('.mark').textContent = S.name;
     document.title = `${S.name}, photographer`;
     $('.role').textContent = S.role;
-    $('.intro p').textContent = S.intro;
-    $('.intro').hidden = !S.intro;
+    $('.to-top').textContent = S.name;
+    writeIntro(S.intro);
     $('.mark').hidden = !S.watermark;
     const root = document.documentElement;
     root.classList.toggle('marked', S.watermarkAll);
@@ -58,17 +73,19 @@
         heroImg.srcset = ''; heroImg.src = src({ id: S.cover }, innerWidth < 800 ? 1200 : 1600);
       }
     }
-    const wa = String(S.whatsapp).replace(/\D/g, ''), ig = S.instagram.replace('@', '');
+    const wa = String(S.whatsapp).replace(/\D/g, ''), ig = S.instagram.split(',').map(h => h.trim().replace('@', '')).filter(Boolean);
     $('#links').replaceChildren(...[
       wa && ['WhatsApp', `https://wa.me/${wa}`],
-      ig && [`Instagram @${ig}`, `https://www.instagram.com/${encodeURIComponent(ig)}/`],
       S.email && ['Email', `mailto:${S.email}`]
     ].filter(Boolean).map(([t, href], i) => el('a', { className: 'button' + (i ? ' quiet' : ''), href, target: '_blank', rel: 'noopener', textContent: t })));
+    $('#insta').hidden = !ig.length;
+    $('#insta').replaceChildren(...ig.map(h => el('li', {}, el('a', { href: `https://www.instagram.com/${encodeURIComponent(h)}/`, target: '_blank', rel: 'noopener', 'aria-label': `Instagram: ${h}` }, el('span', { textContent: 'Instagram' }), `@${h}`))));
+    document.querySelectorAll('[data-reels]').forEach(a => { a.hidden = !S.reels; });
+    layoutAll();
     $('#ask').hidden = !(S.form && S.api);
     $('#ask-wa').hidden = !wa;
-    document.querySelectorAll('a[href="#contact"]').forEach(a => { a.hidden = !(wa || ig || S.email || (S.form && S.api)); });
+    document.querySelectorAll('a[href="#contact"]').forEach(a => { a.hidden = !(wa || ig.length || S.email || (S.form && S.api)); });
   }
-  apply({});
 
   /* ---------- visit counts: what was opened, never who opened it ---------- */
   let own = false, counted = { visit: false, tabs: [], photos: [] }, unsent = { tabs: [], photos: [] };
@@ -90,15 +107,7 @@
   addEventListener('pagehide', sendCounts);
 
   /* ---------- galleries ---------- */
-  const findTab = s => s === 'journey' ? journey() : folders.find(f => f.slug === s);
-
-  // Every photograph once, newest year first.
-  function journey() {
-    const seen = new Set(), all = [];
-    folders.forEach(f => f.photos.forEach(p => { if (p.date && !seen.has(p.id)) { seen.add(p.id); all.push(p); } }));
-    all.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
-    return { name: 'Journey', slug: 'journey', photos: all };
-  }
+  const findTab = s => s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
 
   const lights = 'IntersectionObserver' in window && new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target: img }) => {
     if (!isIntersecting) return;
@@ -107,28 +116,66 @@
     img.complete ? on() : img.addEventListener('load', on, { once: true });
   }), { threshold: .12 });
 
-  function rows(photos, base, eager) {
+  // Photographs are never cropped: each row takes as many as reach its height, then fills the width.
+  function rows(photos, base, eager, plan) {
     const box = el('div', { className: 'rows' });
-    photos.forEach((p, i) => {
+    box.plan = plan;
+    box.tiles = photos.map((p, i) => {
       const r = Math.min(Math.max(p.w / p.h, .4), 3);
-      const img = el('img', {
-        alt: '', decoding: 'async', draggable: false, loading: eager && i < 4 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer',
-        sizes: `(max-width: 799px) ${Math.min(95, Math.round((r > 1 ? 95 : 60) * Math.max(1, S.tile / 100)))}vw, ${Math.min(95, Math.round(r * 32 * S.tile / 100))}vw`
-      });
-      if (!p.id.includes('/')) img.srcset = [400, 800, 1200, 1600].map(w => `${src(p, w)} ${w}w`).join(', ');
+      const img = el('img', { alt: '', decoding: 'async', draggable: false, loading: eager && i < 4 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' });
+      img.photo = p;
       img.onerror = () => {
-        if (img.dataset.retry || p.id.includes('/')) { a.remove(); return; }
+        if (img.dataset.retry || p.id.includes('/')) { a.remove(); box.tiles = box.tiles.filter(t => t !== a); box.at = ''; layout(box); return; }
         img.dataset.retry = 1; img.removeAttribute('srcset');
         img.src = `https://drive.google.com/thumbnail?id=${p.id}&sz=w1000`;
       };
-      img.src = src(p, 800);
       const a = el('a', { href: `#/${base}/${encodeURIComponent(p.id)}`, 'aria-label': `Open photograph ${i + 1}` }, img);
+      a.r = r;
       a.style.setProperty('--r', r.toFixed(4));
       a.onclick = () => { openedHere = true; };
       if (lights) lights.observe(img); else img.classList.add('lit');
-      box.append(a);
+      return a;
     });
     return box;
+  }
+  function layout(box) {
+    const W = box.clientWidth, phone = innerWidth < 800, size = S.tile / 100;
+    if (!W || box.at === `${W} ${size} ${innerHeight > 700}`) return;
+    box.at = `${W} ${size} ${innerHeight > 700}`;
+    const gap = parseFloat(getComputedStyle(box).rowGap) || 0;
+    const small = (phone ? 210 : Math.min(Math.max(W * .235, 230), 420)) * size;
+    const large = phone ? (size < .7 ? small * 1.4 : W * 1.6) : Math.min(W * .5, Math.max(innerHeight * .82, 420)) * Math.max(size, .7);
+    const lines = [], left = [...box.tiles];
+    while (left.length) {
+      const plan = box.plan, big = plan ? plan[lines.length] : lines.length % (phone ? 3 : 4) === 0;
+      if (plan && lines.length === plan.length) break;
+      const want = big ? large : small, line = [];
+      let sum = 0;
+      while (left.length && (!line.length || (W - gap * (line.length - 1)) / sum > want * 1.12)) { const a = left.shift(); line.push(a); sum += a.r; }
+      const high = (W - gap * (line.length - 1)) / sum, row = el('div', { className: 'row' });
+      if (high > want * 1.35) { row.style.maxWidth = `${Math.round(want * sum + gap * (line.length - 1))}px`; } // a short last row keeps its size
+      line.forEach(a => {
+        const img = a.firstChild, p = img.photo;
+        img.sizes = `${Math.ceil(a.r * Math.min(high, want * 1.35))}px`;
+        if (!img.src) {
+          if (!p.id.includes('/')) img.srcset = [400, 800, 1200, 1600].map(w => `${src(p, w)} ${w}w`).join(', ');
+          img.src = src(p, 800);
+        }
+        row.append(a);
+      });
+      lines.push(row);
+    }
+    box.replaceChildren(...lines);
+  }
+  // The page must not shrink while rows are rebuilt, or the browser moves the visitor up.
+  const hold = () => { const g = $('#gallery'); if (!g.style.minHeight) g.style.minHeight = `${g.offsetHeight}px`; };
+  function layoutAll() { hold(); document.querySelectorAll('.rows').forEach(layout); $('#gallery').style.minHeight = ''; }
+  if ('ResizeObserver' in window) new ResizeObserver(layoutAll).observe($('#gallery')); else addEventListener('resize', layoutAll);
+
+  // Neighbouring frames are often nearly the same, so the home page takes some from all through the folder.
+  function mixed(photos, n) {
+    const best = photos.filter(p => p.star).slice(0, n), rest = photos.filter(p => !p.star), need = Math.min(n - best.length, rest.length);
+    return best.concat(Array.from({ length: need }, (_, i) => rest[Math.floor(i * rest.length / need)]));
   }
 
   function section(title, extra, body) {
@@ -136,10 +183,11 @@
   }
 
   let lineAt = '';
+  apply({});
   document.fonts?.ready.then(() => { lineAt = ''; if (ready) drawTabs(drawn || ''); });
   function drawTabs(active) {
     const tabs = [['', 'All'], ...folders.map(f => [f.slug, f.name])];
-    if (new Set(journey().photos.map(p => p.date.slice(0, 4))).size > 1) tabs.push(['journey', 'Journey']);
+    if (S.reels) tabs.push(['reels', 'Reels']);
     const row = $('.tabs-row'), left = row.scrollLeft;
     row.replaceChildren(...tabs.map(([s, name]) => {
       const a = el('a', { href: `#/${s}`, textContent: name });
@@ -159,23 +207,77 @@
   function draw(tab) {
     drawTabs(tab);
     const g = $('#gallery');
-    if (!folders.length) return g.replaceChildren(el('p', { className: 'note', textContent: 'No galleries are shared yet. New work will appear here soon.' }));
+    hold();
+    if (!folders.length && !S.reels) { g.replaceChildren(el('p', { className: 'note', textContent: 'No galleries are shared yet. New work will appear here soon.' })); return layoutAll(); }
     if (!tab) {
       g.replaceChildren(...folders.map((f, i) => {
-        const pick = f.photos.slice(0, innerWidth < 800 ? 4 : 6);
         const more = el('a', { className: 'link', href: `#/${f.slug}`, textContent: `See ${f.photos.length === 1 ? 'the photograph' : `all ${f.photos.length}`}` });
-        return section(el('a', { href: `#/${f.slug}`, textContent: f.name }), more, rows(pick, f.slug, !i));
-      }));
-    } else if (tab === 'journey') {
-      const years = Object.groupBy ? Object.groupBy(journey().photos, p => p.date.slice(0, 4))
-        : journey().photos.reduce((o, p) => ((o[p.date.slice(0, 4)] ||= []).push(p), o), {});
-      g.replaceChildren(...Object.keys(years).sort().reverse().map((y, i) =>
-        section(y, el('span', { textContent: count(years[y].length) }), rows(years[y], 'journey', !i))));
+        return section(el('a', { href: `#/${f.slug}`, textContent: f.name }), more, rows(mixed(f.photos, 14), f.slug, !i, i % 2 ? [false, true] : [true, false]));
+      }), ...(S.reels ? [section(el('a', { href: '#/reels', textContent: 'Reels' }), '', reels())] : []));
+    } else if (tab === 'reels') {
+      g.replaceChildren(section('Reels', el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share these reels' }), reels()));
     } else {
       const f = findTab(tab);
       g.replaceChildren(section(f.name, el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share this gallery' }), rows(f.photos, tab, true)));
     }
+    layoutAll();
   }
+
+  /* ---------- reels ---------- */
+  let clips = null, code = ''; // clips: what the passcode opened
+  try { code = sessionStorage.getItem('reels') || ''; } catch {}
+  async function unlock(typed) {
+    const got = await (await fetch(S.api, { method: 'POST', body: JSON.stringify({ reels: 1, code: typed }) })).json();
+    if (got.items) { clips = got.items; code = typed; try { sessionStorage.setItem('reels', typed); } catch {} }
+    else if (got.error === 'wrong') { code = ''; try { sessionStorage.removeItem('reels'); } catch {} }
+    return got.items ? '' : got.error || 'failed';
+  }
+  function reels() {
+    const box = el('div', { className: 'reels' }), open = S.reels.locked ? clips : S.reels.items;
+    if (open) { box.append(...open.map(reel)); return box; }
+    const input = el('input', { type: 'password', name: 'passcode', autocomplete: 'off', autocapitalize: 'off', maxLength: 40, required: true });
+    const button = el('button', { className: 'button', type: 'submit', textContent: 'Open reels' }), note = el('p', { className: 'result', role: 'status' });
+    const ask = el('form', { className: 'locked', noValidate: true }, el('p', { textContent: 'These reels are private. Enter the passcode you were given.' }), el('label', {}, 'Passcode ', input), button, note);
+    const attempt = async typed => {
+      button.disabled = true; note.textContent = 'Opening…';
+      let bad;
+      try { bad = await unlock(typed); } catch (err) { console.error(err); bad = 'failed'; }
+      button.disabled = false;
+      if (!bad) { box.replaceChildren(...clips.map(reel)); return; }
+      note.textContent = { wrong: 'That passcode is not right. Check it and try again.', busy: 'Too many wrong tries. Try again in an hour.', closed: 'The reels are closed right now.' }[bad] || 'The reels did not open. Check your connection, then try again.';
+    };
+    ask.onsubmit = e => { e.preventDefault(); if (input.value.trim()) attempt(input.value.trim()); else { note.textContent = 'Type the passcode first.'; input.focus(); } };
+    box.append(ask);
+    if (code) attempt(code);
+    return box;
+  }
+  const plays = {
+    drive: c => `https://drive.google.com/file/d/${c.id}/preview`,
+    youtube: c => `https://www.youtube-nocookie.com/embed/${c.id}?autoplay=1&rel=0&playsinline=1`,
+    instagram: c => `https://www.instagram.com/reel/${c.id}/embed/`
+  };
+  const poster = c => c.from === 'drive' ? `https://lh3.googleusercontent.com/d/${c.id}=w800` : c.from === 'youtube' ? `https://i.ytimg.com/vi/${c.id}/hqdefault.jpg` : '';
+  function reel(c, i) {
+    const r = Math.min(Math.max(c.w / c.h || 9 / 16, .5), 1.8), name = c.title || `Reel ${i + 1}`;
+    const b = el('button', { className: 'reel', type: 'button', 'aria-label': `Play ${name}` }, el('span', { className: 'play' }));
+    if (poster(c)) { const img = el('img', { alt: '', loading: 'lazy', draggable: false, referrerPolicy: 'no-referrer', src: poster(c) }); img.onerror = () => img.remove(); b.prepend(img); }
+    else b.append(el('span', { className: 'on', textContent: 'Watch from Instagram' }));
+    if (c.title) b.append(el('span', { className: 'title', textContent: c.title }));
+    b.style.setProperty('--r', r.toFixed(4));
+    b.onclick = () => play(c, r, name);
+    return b;
+  }
+  const player = $('#player');
+  function play(c, r, name) {
+    const insta = c.from === 'instagram', screen = $('.screen');
+    screen.className = `screen${insta ? ' insta' : ''}`;
+    screen.style.setProperty('--r', r.toFixed(4));
+    screen.replaceChildren(el('iframe', { src: plays[c.from](c), title: name, allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin' }));
+    $('.where', player).textContent = c.title || '';
+    player.showModal();
+  }
+  player.addEventListener('close', () => $('.screen').replaceChildren()); // stops the sound
+  player.addEventListener('click', e => { if (e.target === player || e.target.classList.contains('screen') || e.target.dataset.do === 'close') player.close(); });
 
   /* ---------- one photograph ---------- */
   const viewer = $('#viewer'), stage = $('.stage'), big = $('.stage img');
@@ -272,12 +374,12 @@
   }
   addEventListener('hashchange', route);
   document.addEventListener('click', e => {
-    const a = e.target.closest('a[href="#work"], a[href="#contact"]');
-    if (a) { e.preventDefault(); const to = $(a.getAttribute('href')); to.scrollIntoView(); to.focus({ preventScroll: true }); }
+    const a = e.target.closest('a[href="#work"], a[href="#contact"], a[href="#about"], a[href="#top"]');
+    if (a) { e.preventDefault(); const to = $(a.getAttribute('href')); to.scrollIntoView(); if (to.id !== 'top') to.focus({ preventScroll: true }); }
   });
 
   // Makes saving a photo harder. It cannot stop screenshots.
-  ['contextmenu', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (e.target.closest('.rows, .stage, .hero-photo')) e.preventDefault(); }));
+  ['contextmenu', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (e.target.closest('.rows, .stage, .hero-photo, .reel')) e.preventDefault(); }));
 
   /* ---------- contact form ---------- */
   const form = $('#ask'), result = $('.result');
@@ -330,7 +432,8 @@
 
   /* ---------- data ---------- */
   function use(data, redraw) {
-    const used = new Set(['journey']);
+    const used = new Set(['reels']);
+    S.reels = data.site?.reels || null;
     folders = data.folders.map(f => {
       let s = slug(f.name), n = 2;
       while (used.has(s)) s = `${slug(f.name)}-${n++}`;

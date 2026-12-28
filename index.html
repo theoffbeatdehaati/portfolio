@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rohit Agrawal, photographer</title>
 <meta name="description" content="Photographs by Rohit Agrawal, a photographer in Bangalore.">
-<meta name="theme-color" content="#1b1417">
+<meta name="theme-color" content="#1a1315">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rohit Agrawal, photographer">
 <meta property="og:description" content="Photographs by Rohit Agrawal, a photographer in Bangalore.">
@@ -18,7 +18,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&family=Rozha+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600&family=Fahkwang:wght@300;400&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,20 +32,19 @@
     <div class="dark"></div>
     <button class="lamp" type="button" aria-pressed="true" aria-label="Lamp" title="Switch the lamp on or off"></button>
   </div>
+  <nav class="hero-nav" aria-label="Main">
+    <a href="#work">Photographs</a><a href="#/reels" data-reels hidden>Reels</a><a href="#about">About</a><a href="#contact">Contact</a>
+  </nav>
   <div class="hero-text">
     <h1></h1>
     <p class="role"></p>
-    <div class="actions">
-      <a class="button" href="#work">See the photographs</a>
-      <a class="button quiet" href="#contact">Contact</a>
-    </div>
   </div>
 </header>
 
-<section class="intro" hidden><p></p></section>
+<section class="intro" id="about" tabindex="-1" hidden></section>
 
 <main id="work" tabindex="-1">
-  <nav class="tabs" aria-label="Galleries"><div class="tabs-row"></div><a class="to-contact" href="#contact">Contact</a></nav>
+  <nav class="tabs" aria-label="Galleries"><a class="to-top" href="#top"></a><div class="tabs-row"></div><a class="to-contact" href="#contact">Contact</a></nav>
   <div id="gallery" aria-live="polite"></div>
 </main>
 
@@ -54,6 +53,7 @@
     <h2>Book a shoot</h2>
     <p class="reach-note">Tell me what you have in mind and when. I will reply to you directly.</p>
     <div class="actions" id="links"></div>
+    <ul id="insta"></ul>
   </div>
   <form id="ask" hidden novalidate>
     <label>Your name <input name="name" autocomplete="name" maxlength="80" required></label>
@@ -84,6 +84,10 @@
     <button type="button" data-do="next" aria-label="Next photograph">Next</button>
     <button type="button" data-share="photo">Share</button>
   </div>
+</dialog>
+<dialog id="player" aria-label="Reel">
+  <div class="screen"></div>
+  <div class="bar"><span class="where"></span><button type="button" data-do="close">Close</button></div>
 </dialog>
 <div id="toast" role="status"></div>
 
