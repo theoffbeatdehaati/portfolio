@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -170,7 +170,7 @@
     if (view) { const b = $('[data-do=like]'), on = likes.includes(view.photos[view.i].id); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'Liked' : 'Like'; }
   }
 
-  const findTab = s => s.startsWith('picks=') ? picks(s) : s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
+  const findTab = s => s.startsWith('picks=') ? picks(s) : s === 'poses' ? S.poses && { name: 'Model Poses', slug: 'poses', photos: [] } : s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
 
   const lights = 'IntersectionObserver' in window && new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target: img }) => {
     if (!isIntersecting) return;
@@ -188,14 +188,16 @@
       const img = el('img', { alt: '', decoding: 'async', draggable: false, loading: eager && i < 4 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' });
       img.photo = p;
       img.onerror = () => {
+        if (p.small && !img.dataset.retry) { img.dataset.retry = 1; img.src = p.small; return; }
         if (img.dataset.retry || p.id.includes('/')) { a.remove(); box.tiles = box.tiles.filter(t => t !== a); box.at = ''; layout(box); return; }
         img.dataset.retry = 1; img.removeAttribute('srcset');
         img.src = `https://drive.google.com/thumbnail?id=${p.id}&sz=w1000`;
       };
-      const a = el('a', { href: `#/${base}/${encodeURIComponent(p.id)}`, 'aria-label': `Open photograph ${i + 1}` }, img, el('span', { className: 'heart', 'aria-hidden': 'true', title: 'Like' }));
+      const a = p.pin ? el('a', { href: p.pin, target: '_blank', rel: 'noopener', 'aria-label': `Open pose ${i + 1} on Pinterest` }, img)
+        : el('a', { href: `#/${base}/${encodeURIComponent(p.id)}`, 'aria-label': `Open photograph ${i + 1}` }, img, el('span', { className: 'heart', 'aria-hidden': 'true', title: 'Like' }));
       a.r = r;
       a.style.setProperty('--r', r.toFixed(4));
-      a.onclick = e => {
+      if (!p.pin) a.onclick = e => {
         if (e.target.className === 'heart') { e.preventDefault(); like(p.id); } else openedHere = true;
       };
       if (lights) lights.observe(img); else img.classList.add('lit');
@@ -231,6 +233,7 @@
       lines.push(row);
     }
     box.replaceChildren(...lines);
+    box.laid?.();
   }
   // The page must not shrink while rows are rebuilt, or the browser moves the visitor up.
   const hold = () => { const g = $('#gallery'); if (!g.style.minHeight) g.style.minHeight = `${g.offsetHeight}px`; };
@@ -250,7 +253,7 @@
   // The order chosen on the admin page; anything new follows, in the order it came.
   const tabs = () => {
     const place = t => { const i = S.order.indexOf(t.name); return i < 0 ? S.order.length : i; };
-    return [...folders, ...(S.reels ? [findTab('reels')] : [])].sort((a, b) => place(a) - place(b));
+    return [...folders, ...(S.reels ? [findTab('reels')] : []), ...(S.poses ? [findTab('poses')] : [])].sort((a, b) => place(a) - place(b));
   };
 
   let lineAt = '';
@@ -277,9 +280,10 @@
     drawTabs(tab);
     const g = $('#gallery');
     hold();
+    if (tab === 'poses') { g.replaceChildren(poses()); return layoutAll(); }
     if (!folders.length && !S.reels) { g.replaceChildren(el('p', { className: 'note', textContent: 'No galleries are shared yet. New work will appear here soon.' })); return layoutAll(); }
     if (!tab) {
-      g.replaceChildren(...tabs().map((f, i) => {
+      g.replaceChildren(...tabs().filter(f => f.slug !== 'poses').map((f, i) => { // the home page holds only the photographer's own work
         if (f.slug === 'reels') return section(el('a', { href: '#/reels', textContent: 'Reels' }), '', reels());
         const more = el('a', { className: 'link', href: `#/${f.slug}`, textContent: `See ${f.photos.length === 1 ? 'the photograph' : `all ${f.photos.length}`}` });
         return section(el('a', { href: `#/${f.slug}`, textContent: f.name }), more, rows(mixed(f.photos, 14), f.slug, !i, i % 2 ? [false, true] : [true, false]));
@@ -300,6 +304,60 @@
       g.replaceChildren(section(f.name, doing, rows(f.photos, tab, true)));
     }
     layoutAll(); showLikes();
+  }
+
+  /* ---------- model poses: boards read straight from Pinterest ---------- */
+  const boards = new Map(), GROUPS = { male: 'Male', female: 'Female' };
+  let group = '';
+  const groups = () => Object.keys(GROUPS).filter(k => S.poses?.[k]?.length);
+  const groupAt = () => { const id = location.hash.split('/')[2]; return groups().includes(id) ? id : groups()[0]; };
+  const boardUrl = b => `https://www.pinterest.com/${b.board}/`;
+  function readBoard(b) {
+    if (!boards.has(b.board)) boards.set(b.board, (async () => {
+      const got = await (await fetch(`https://widgets.pinterest.com/v3/pidgets/boards/${b.board}/pins/`, { credentials: 'omit', referrerPolicy: 'no-referrer' })).json();
+      if (got.status !== 'success') throw new Error(got.message || 'Pinterest did not answer');
+      const pins = got.data.pins.map(p => {
+        const im = p.images?.['564x'];
+        return im && { id: im.url.replace('/564x/', '/736x/'), small: im.url, w: im.width, h: im.height, pin: `https://www.pinterest.com/pin/${p.id}/` };
+      }).filter(Boolean);
+      return { name: got.data.board.name, total: Math.max(got.data.board.pin_count, pins.length), pins };
+    })().catch(err => { boards.delete(b.board); throw err; }));
+    return boards.get(b.board);
+  }
+  function board(b) {
+    const title = el('h3', { textContent: b.title || 'Board' }), body = el('div', {}, el('p', { textContent: 'Loading from Pinterest…' }));
+    const load = async () => {
+      try {
+        const d = await readBoard(b);
+        if (!b.title) title.textContent = d.name;
+        if (!d.pins.length) { body.replaceChildren(el('p', { textContent: 'This board is empty right now.' })); return; }
+        const few = rows(d.pins, 'poses', false, [false, false]), more = el('div', { className: 'more' });
+        const beyond = d.total > d.pins.length, shown = () => few.querySelectorAll('a').length;
+        const rest = beyond ? [el('a', { className: 'link', href: boardUrl(b), target: '_blank', rel: 'noopener', textContent: `See all ${d.total} on Pinterest` })] : [];
+        const open = el('button', { className: 'link', type: 'button', textContent: beyond ? `Show ${d.pins.length} of ${d.total}` : `Show all ${d.pins.length}`, onclick: () => {
+          const all = rows(d.pins, 'poses', false, Array(d.pins.length).fill(false)), n = shown();
+          few.laid = null; few.replaceWith(all); more.replaceChildren(...rest); layoutAll();
+          all.querySelectorAll('a')[n]?.focus({ preventScroll: true });
+        } });
+        few.laid = () => more.replaceChildren(...(shown() < few.tiles.length ? [open] : rest)); // turning a phone changes how many fit
+        body.replaceChildren(few, more); layoutAll();
+      } catch (err) {
+        console.error(err);
+        body.replaceChildren(el('p', { textContent: 'This board did not load. ' }, el('button', { className: 'link', type: 'button', textContent: 'Try again', onclick: () => { body.replaceChildren(el('p', { textContent: 'Loading from Pinterest…' })); load(); } })));
+      }
+    };
+    load();
+    return el('section', { className: 'board' }, el('div', { className: 'board-head' }, title, el('a', { className: 'link', href: boardUrl(b), target: '_blank', rel: 'noopener', textContent: 'Open board' })), body);
+  }
+  function poses() {
+    group = groupAt();
+    const pick = el('nav', { className: 'groups', 'aria-label': 'Model poses' }, ...groups().map(k => {
+      const a = el('a', { href: `#/poses/${k}`, textContent: GROUPS[k] });
+      if (k === group) a.setAttribute('aria-current', 'page');
+      return a;
+    }));
+    const about = el('p', { className: 'credit', textContent: 'Pose and styling ideas I save on Pinterest to plan shoots. These photographs belong to their creators, not to me. Tap one to see it on Pinterest.' });
+    return el('div', { className: 'poses' }, section('Model Poses', el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share these poses' }), el('div', {}, about, pick)), ...S.poses[group].map(board));
   }
 
   /* ---------- reels ---------- */
@@ -627,7 +685,7 @@
     if (walk.open && !id) walk.close();
     if (tab) opening('tabs', findTab(tab).name);
     const first = drawn === null;
-    if (redraw === true || drawn !== tab) {
+    if (redraw === true || drawn !== tab || (tab === 'poses' && group !== groupAt())) {
       const moved = drawn !== tab;
       drawn = tab;
       draw(tab);
@@ -694,7 +752,7 @@
     if (!b) return;
     const home = location.href.split('#')[0], kind = b.dataset.share;
     const url = kind === 'site' ? home : home + location.hash;
-    const title = kind === 'folder' ? `${findTab(drawn).name} by ${S.name}` : `Photographs by ${S.name}`;
+    const title = drawn === 'poses' && kind === 'folder' ? 'Model poses' : kind === 'folder' ? `${findTab(drawn).name} by ${S.name}` : `Photographs by ${S.name}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title, url }); return; } catch (err) { if (err.name === 'AbortError') return; }
     }
@@ -703,8 +761,9 @@
 
   /* ---------- data ---------- */
   function use(data, redraw) {
-    const used = new Set(['reels', 'walk']);
+    const used = new Set(['reels', 'walk', 'poses']);
     S.reels = data.site?.reels || null;
+    if (!previewing) S.poses = data.site?.poses || null;
     folders = data.folders.map(f => {
       let s = slug(f.name), n = 2;
       while (used.has(s)) s = `${slug(f.name)}-${n++}`;
@@ -747,10 +806,10 @@
     if (!e.data || !e.data.portfolioPreview || !(from.endsWith('.googleusercontent.com') || from === location.hostname)) return;
     previewing = true;
     const { api, ...site } = e.data.portfolioPreview;
-    const was = String(S.order);
+    const was = JSON.stringify([S.order, S.poses]);
     apply(site);
     lineAt = '';
-    if (ready) { if (String(S.order) !== was) draw(drawn || ''); else drawTabs(drawn || ''); }
+    if (ready) { if (JSON.stringify([S.order, S.poses]) !== was) { if (drawn === 'poses' && !S.poses) location.hash = '#/'; else draw(drawn || ''); } else drawTabs(drawn || ''); }
   });
   start();
 

@@ -134,6 +134,18 @@ h1 { font-size: calc(clamp(52px, 10.6vw, 210px) * var(--title)); line-height: .9
 #shortlist.on-cover { visibility: hidden; }
 .doing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
 
+/* Model poses: other people's photographs, so never marked with the name */
+.poses .credit { max-width: 60ch; color: var(--dim); }
+.groups { display: flex; gap: 12px; margin-top: 26px; }
+.groups a { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; min-height: 50px; padding: 2px 26px 0; border: 1px solid var(--dim); font-weight: 500; text-decoration: none; transition: background .2s, border-color .2s; }
+.groups a:hover { border-color: var(--brass); color: var(--brass); }
+.groups a[aria-current] { background: var(--linen); border-color: var(--linen); color: var(--room); }
+#gallery .poses section + section { margin-top: clamp(48px, 5vw, 88px); }
+.board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 24px; margin-bottom: 14px; }
+.board h3 { margin: 0; font: 300 clamp(28px, 3vw, 48px)/1.15 var(--display); letter-spacing: -.03em; }
+.more { margin-top: 8px; }
+.marked .poses .rows a::after { content: none; }
+
 /* Reels */
 .reels { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap); }
 .reel { --high: calc(clamp(300px, 33vw, 560px) * var(--tile)); height: var(--high); width: calc(var(--high) * var(--r)); max-width: 100%; position: relative; overflow: hidden; padding: 0; border: 0; background: var(--walnut); text-align: left; }
