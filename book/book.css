@@ -1,0 +1,90 @@
+/* The booking page. Colours, type and buttons come from ../style.css */
+.booking { min-height: 100vh; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 28px; padding: calc(14px + env(safe-area-inset-top)) var(--edge) 0; }
+.top a { padding: 10px 0; text-decoration: none; }
+.top a:hover { color: var(--brass); }
+.top .home { margin-right: auto; font: 400 21px/1.2 var(--display); letter-spacing: -.03em; }
+main { padding: clamp(40px, 6vw, 90px) var(--edge) clamp(80px, 9vw, 140px); }
+.booking h1 { font-size: clamp(42px, 6vw, 104px); line-height: 1.06; margin-left: -.04em; }
+header p { max-width: 46ch; margin-top: 18px; font-size: 20px; }
+#wait { padding: 50px 0; font-size: 20px; }
+#wait .button { margin-top: 18px; }
+#book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); gap: clamp(36px, 6vw, 110px); align-items: start; margin-top: clamp(40px, 5vw, 76px); }
+.parts { display: grid; gap: clamp(56px, 6vw, 92px); min-width: 0; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 14px; font: 300 clamp(28px, 3vw, 44px)/1.2 var(--display); letter-spacing: -.03em; }
+.hint-line { max-width: 60ch; color: var(--dim); }
+.booking input[type=radio], .booking input[type=checkbox] { flex: none; width: 24px; height: 24px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--brass); }
+
+/* Packages: a price list, the chosen one stands in the light */
+.packs { margin-top: 20px; }
+.pack { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 2px 18px; padding: 22px 18px 20px; border-top: 1px solid var(--rule); color: var(--linen); cursor: pointer; }
+.pack:last-child { border-bottom: 1px solid var(--rule); }
+.pack:hover { background: var(--walnut); }
+.pack:has(:checked) { background: var(--linen); color: var(--room); }
+.pack input { grid-row: span 3; margin-top: 6px !important; }
+.pack:has(:checked) input { accent-color: #8a5a1c; }
+.pack b, .pack .price { font: 400 24px/1.4 var(--display); letter-spacing: -.02em; }
+.pack .price { font-variant-numeric: tabular-nums; text-align: right; }
+.pack em { margin-left: 12px; font: 500 15px/1 var(--text); letter-spacing: 0; color: var(--brass); white-space: nowrap; }
+.pack:has(:checked) em { color: #7a4d14; }
+.pack span:not(.price) { grid-column: 2 / -1; }
+.pack .in { color: var(--dim); }
+.pack:has(:checked) .in { color: #584841; }
+.pack:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }
+.pack :focus-visible, .hours :focus-visible { outline: none; }
+
+.extra { display: flex; align-items: center; gap: 18px; min-height: 58px; padding: 6px 18px; border-top: 1px solid var(--rule); }
+.extra:last-child { border-bottom: 1px solid var(--rule); }
+.extra label { flex: 1; display: flex; align-items: center; gap: 18px; min-height: 46px; color: var(--linen); cursor: pointer; }
+.extra select { width: 74px; margin: 0; }
+.extra .price { min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+.extra.has { color: var(--dim); } .extra.has label { color: var(--dim); cursor: default; }
+
+.day { max-width: 280px; }
+.hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 22px 0 14px; }
+.hours:empty { display: none; }
+.hours label { position: relative; display: grid; place-items: center; align-content: center; min-height: 50px; padding-top: 2px; border: 1px solid var(--dim); color: var(--linen); font-weight: 500; cursor: pointer; }
+.hours input { position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; opacity: 0; cursor: pointer; }
+.hours label:hover { border-color: var(--brass); color: var(--brass); }
+.hours label:has(:checked) { background: var(--linen); border-color: var(--linen); color: var(--room); }
+.hours label:has(:focus-visible) { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; }
+.whole { grid-column: 1 / -1; }
+.tick { display: flex; gap: 16px; margin-top: 22px; color: var(--linen); cursor: pointer; }
+.tick small { display: block; font-size: 16px; color: var(--dim); }
+#consent .hint-line { margin-top: 26px; }
+details { border-top: 1px solid var(--rule); }
+details + .tick { border-top: 1px solid var(--rule); padding-top: 24px; margin-top: 0; }
+summary { padding: 16px 0 13px; cursor: pointer; font-weight: 500; }
+summary:hover { color: var(--brass); }
+.booking details ul, .ready ul { padding: 0 0 20px 22px; max-width: 68ch; }
+.booking li + li { margin-top: 8px; }
+
+#book aside { position: sticky; top: 24px; }
+.sum { padding: 26px 26px 22px; background: var(--walnut); }
+.sum h2 { font-size: 26px; letter-spacing: -.02em; }
+dl { margin: 16px 0 0; }
+dl div { display: flex; justify-content: space-between; gap: 18px; padding: 6px 0; }
+dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.total output { font: 400 32px/1.2 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.advance { margin-top: 6px; color: var(--dim); }
+#book aside .button { width: 100%; justify-content: center; margin-top: 14px; }
+#book aside .result { margin-top: 12px; color: #ffb59d; }
+
+#sent { max-width: 640px; margin-top: 50px; outline: none; }
+#sent h2 { font-size: clamp(32px, 4vw, 56px); letter-spacing: -.04em; }
+#sent .ref { margin: 14px 0 8px; font-size: 22px; color: var(--brass); }
+#sent dl { border-block: 1px solid var(--rule); padding: 12px 0; }
+.ready { margin-top: 50px; }
+.ready h3 { margin: 0 0 14px; font: 300 26px/1.3 var(--display); }
+
+@media (max-width: 860px) {
+  #book { grid-template-columns: minmax(0, 1fr); }
+  #book aside { position: static; }
+  .pack, .extra { margin-inline: calc(var(--edge) * -1); padding-inline: var(--edge); }
+  .pack { column-gap: 14px; }
+}
+@media (max-width: 520px) { .top a[href="../#work"] { display: none; } .two { grid-template-columns: minmax(0, 1fr); } .pack em { display: block; margin: 0 0 6px; } }

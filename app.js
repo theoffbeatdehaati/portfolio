@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, clients: null, reviews: null, season: '', seasonUntil: '', greeting: '', ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, clients: null, reviews: null, booking: false, season: '', seasonUntil: '', greeting: '', ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -169,6 +169,7 @@
     $('#insta').hidden = !ig.length;
     $('#insta').replaceChildren(...ig.map(h => el('li', {}, el('a', { href: `https://www.instagram.com/${encodeURIComponent(h)}/`, target: '_blank', rel: 'noopener', 'aria-label': `Instagram: ${h}` }, el('span', { textContent: 'Instagram' }), `@${h}`))));
     document.querySelectorAll('[data-reels]').forEach(a => { a.hidden = !S.reels; });
+    document.querySelectorAll('[data-book]').forEach(a => { a.hidden = !S.booking; });
     drawClients(); season();
     layoutAll(); showDoor();
     $('#ask').hidden = !(S.form && S.api);

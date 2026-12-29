@@ -211,6 +211,7 @@ h1 { font-size: calc(clamp(52px, 10.6vw, 210px) * var(--title)); line-height: .9
 footer { background: var(--walnut); padding: clamp(70px, 10vw, 160px) var(--edge) calc(32px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px clamp(32px, 8vw, 150px); }
 footer h2 { font-size: clamp(44px, 6vw, 104px); line-height: 1.05; letter-spacing: -.045em; margin-left: -.04em; }
 .reach-note { margin-top: 20px; max-width: 38ch; font-size: 20px; }
+.reach-book { margin-top: 14px; font-size: 20px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .button { display: inline-flex; align-items: center; min-height: 50px; padding: 2px 26px 0; border: 1px solid var(--linen); border-radius: 0; background: var(--linen); color: var(--room); font-weight: 500; text-decoration: none; transition: background .2s, border-color .2s; }
 .button:hover { background: var(--brass); border-color: var(--brass); color: var(--room); }

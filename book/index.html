@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Book a portfolio shoot with Rohit Agrawal, Bangalore</title>
+<meta name="description" content="Choose a package, see the price and ask for a date. Portfolio, corporate and matrimony shoots in HSR Layout, Bangalore.">
+<meta name="theme-color" content="#1a1315">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Book a portfolio shoot with Rohit Agrawal">
+<meta property="og:description" content="Choose a package, see the price and ask for a date. Studio in HSR Layout, Bangalore.">
+<meta property="og:image" content="https://theoffbeatdehaati.com/hero-small.jpg">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600&family=Fahkwang:wght@300;400&display=swap">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="book.css">
+</head>
+<body class="booking">
+<nav class="top" aria-label="Main"><a class="home" href="../">Rohit Agrawal</a><a href="../#work">Photographs</a><a href="../#/reviews">Reviews</a></nav>
+<main>
+  <header>
+    <h1>Book a portfolio shoot</h1>
+    <p>Choose a package and ask for a time. I check it and confirm on WhatsApp. You pay nothing until then.</p>
+  </header>
+  <p id="wait" role="status">Opening the booking page…</p>
+
+  <form id="book" novalidate hidden>
+    <div class="parts">
+      <fieldset id="packs"><legend>Choose your package</legend>
+        <p class="hint-line">Every shoot is in my indoor studio in HSR Layout, Bangalore. Bring your own outfits.</p>
+        <div class="packs"></div></fieldset>
+
+      <fieldset id="extras"><legend>Anything extra?</legend><div class="extras"></div></fieldset>
+
+      <fieldset id="when"><legend>Pick a day and time</legend>
+        <label class="day">Day <input type="date" name="date" required></label>
+        <div class="hours" role="radiogroup" aria-label="Start time"></div>
+        <p class="hint-line" id="when-said" role="status">Choose a day to see the free times.</p></fieldset>
+
+      <fieldset id="you"><legend>About you</legend>
+        <div class="two">
+          <label>Your name <input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>WhatsApp number <input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required></label>
+          <label>Email <input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+          <label>Age <select name="age" required><option value="">Choose one</option></select></label>
+          <label class="young" hidden>Parent's or guardian's name <input name="parent" maxlength="80"></label>
+          <label>Gender (optional) <select name="gender"><option value="">Choose one</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+          <label>What is the shoot for? <select name="purpose" required><option value="">Choose one</option></select></label>
+          <label class="model" hidden>Modelling or acting will be (optional) <select name="career"><option value="">Choose one</option><option>Full time</option><option>Part time</option><option>Not sure yet</option></select></label>
+          <label class="model" hidden>College and city, if you study (optional) <input name="college" maxlength="120"></label>
+          <label>Instagram (optional) <input name="insta" maxlength="100" autocapitalize="off" spellcheck="false"></label>
+          <label>Who told you about me? (optional) <input name="referral" maxlength="80"></label>
+          <label class="whole">Anything I should know? (optional) <textarea name="note" rows="3" maxlength="600"></textarea></label>
+          <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <label class="tick"><input type="checkbox" name="guest"><span>One person is coming with me</span></label></fieldset>
+
+      <fieldset id="consent"><legend>Before you send</legend>
+        <details id="before"><summary>What to bring and prepare</summary><ul></ul></details>
+        <details id="terms"><summary>Terms of the shoot</summary><ul></ul></details>
+        <label class="tick"><input type="checkbox" name="agree" required><span>I have read the terms of the shoot and agree to them</span></label>
+        <label class="tick young" hidden><input type="checkbox" name="parentAgrees"><span>I am the parent or guardian named above, and I agree to this shoot</span></label>
+        <label class="tick"><input type="checkbox" name="show"><span>My photos may be shown on your website and Instagram <small>Optional. It changes nothing about your booking.</small></span></label>
+        <p class="hint-line">Your details are used only for this booking. <a href="../privacy/">Privacy policy</a></p></fieldset>
+    </div>
+
+    <aside aria-label="Your booking">
+      <div class="sum">
+        <h2>Your booking</h2>
+        <dl></dl>
+        <p class="total"><span>Total</span><output></output></p>
+        <p class="advance"></p>
+      </div>
+      <button class="button" type="submit">Ask for this slot</button>
+      <p class="result" role="alert"></p>
+    </aside>
+  </form>
+
+  <section id="sent" tabindex="-1" hidden>
+    <h2>Request sent</h2>
+    <p class="ref"></p>
+    <p>This slot is yours only after I confirm it on WhatsApp. Please do not pay anything before that.</p>
+    <dl></dl>
+    <div class="actions"><a class="button" target="_blank" rel="noopener">Tell me on WhatsApp</a><a class="button quiet" href="../">Back to the photographs</a></div>
+    <div class="ready"><h3>What to bring and prepare</h3><ul></ul></div>
+  </section>
+</main>
+<script src="../config.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
