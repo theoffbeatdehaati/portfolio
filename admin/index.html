@@ -2,18 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Portfolio admin</title>
-<link rel="icon" href="../icons/icon-192.png">
-<style>body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; background: #1b1417; color: #f5e9da; font: 18px/1.5 'Hind', 'Segoe UI', system-ui, sans-serif; } a { color: #ffdf9e; }</style>
+<meta name="theme-color" content="#1a1315">
+<meta name="apple-mobile-web-app-title" content="Bookings">
+<title>Bookings</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  body { margin: 0; min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: grid; place-content: center; padding: 32px 24px; background: #1a1315; color: #f5e9da; font: 18px/1.5 'Segoe UI', system-ui, sans-serif; }
+  a { color: #ffdf9e; } p { margin: 0; max-width: 34ch; } [hidden] { display: none; }
+  img { display: block; width: 88px; height: 88px; border-radius: 20px; }
+  h1 { margin: 22px 0 18px; font-size: 28px; line-height: 1.2; font-weight: 600; }
+  .open { display: block; padding: 14px 20px; border-radius: 6px; background: #ffdf9e; color: #1a1315; font-weight: 600; text-align: center; text-decoration: none; }
+  h2 { margin: 36px 0 8px; font-size: 18px; font-weight: 600; } ol { margin: 0; padding-left: 22px; max-width: 34ch; } li { margin-top: 8px; }
+  :focus-visible { outline: 3px solid #f5e9da; outline-offset: 3px; }
+</style>
 </head>
 <body>
 <!-- Google checks who is signed in. Nothing on this page is secret. -->
-<p>Opening the admin page. <a id="go" href="../">Tap here if it does not open</a>.</p>
+<p id="wait">Opening the admin page. <a data-go href="../">Tap here if it does not open</a>.</p>
+<main id="phone" hidden>
+  <img src="icon-180.png" alt="">
+  <h1>Portfolio admin</h1>
+  <a class="open" data-go href="../">Open the admin page</a>
+  <h2>Keep it on your Home Screen</h2>
+  <ol id="steps">
+    <li>Tap the Share button in Safari.</li>
+    <li>Choose Add to Home Screen.</li>
+    <li>If you see Open as Web App, switch it off.</li>
+    <li>Tap Add.</li>
+  </ol>
+</main>
 <script src="../config.js"></script>
 <script>
 try { localStorage.setItem('owner', '1'); } catch {} // the owner's own visits are not counted
-if (SITE.admin) { document.getElementById('go').href = SITE.admin; location.replace(SITE.admin); }</script>
+if (SITE.admin) {
+  document.querySelectorAll('[data-go]').forEach(a => { a.href = SITE.admin; });
+  // A phone stays here once, so the page can be saved with its icon. The saved address ends in #open and goes straight on.
+  const phone = matchMedia('(pointer: coarse)').matches && location.hash !== '#open';
+  if (phone) {
+    document.getElementById('wait').hidden = true; document.getElementById('phone').hidden = false;
+    if (/Android/.test(navigator.userAgent)) document.getElementById('steps').innerHTML = '<li>Open the browser menu (three dots).</li><li>Choose Add to Home screen.</li>';
+    history.replaceState(null, '', '#open');
+  } else location.replace(SITE.admin);
+}
+</script>
 </body>
 </html>
