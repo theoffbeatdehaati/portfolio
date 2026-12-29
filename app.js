@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, clients: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -116,11 +116,41 @@
     $('#insta').hidden = !ig.length;
     $('#insta').replaceChildren(...ig.map(h => el('li', {}, el('a', { href: `https://www.instagram.com/${encodeURIComponent(h)}/`, target: '_blank', rel: 'noopener', 'aria-label': `Instagram: ${h}` }, el('span', { textContent: 'Instagram' }), `@${h}`))));
     document.querySelectorAll('[data-reels]').forEach(a => { a.hidden = !S.reels; });
+    drawClients();
     layoutAll(); showDoor();
     $('#ask').hidden = !(S.form && S.api);
     $('#ask-wa').hidden = !wa;
     document.querySelectorAll('a[href="#contact"]').forEach(a => { a.hidden = !(wa || ig.length || S.email || (S.form && S.api)); });
   }
+
+  /* ---------- clients: brand names and logos passing by ---------- */
+  let clientsNow = '';
+  function drawClients() {
+    const list = S.clients || [], now = JSON.stringify(list);
+    if (now === clientsNow) return; // drawing again would start the row from the beginning
+    clientsNow = now;
+    $('.clients').hidden = !list.length;
+    const half = list.length > 14 ? Math.ceil(list.length / 2) : list.length;
+    const name = c => el('span', { textContent: c.name });
+    const one = c => {
+      const li = el('li');
+      if (!c.logo) li.append(name(c));
+      else li.append(el('img', { src: c.logo, alt: c.name, decoding: 'async', draggable: false, onerror: () => li.replaceChildren(name(c)) }));
+      return li;
+    };
+    $('#clients').replaceChildren(...[list.slice(0, half), list.slice(half)].filter(r => r.length).map(row => {
+      const wide = Array(Math.ceil(16 / row.length)).fill(row).flat(); // a short list still has to fill a wide screen
+      const line = el('div', { className: 'passing' }, el('ul', {}, ...row.map(one)));
+      line.style.setProperty('--time', `${wide.length * 5.5}s`);
+      if (wide.length > row.length) line.append(el('ul', { 'aria-hidden': 'true', className: 'again' }, ...wide.slice(row.length).map(one)));
+      line.append(el('ul', { 'aria-hidden': 'true', className: 'again' }, ...wide.map(one)));
+      return line;
+    }));
+  }
+  $('#still').onclick = e => {
+    const on = $('.clients').classList.toggle('still');
+    e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Play' : 'Pause';
+  };
 
   /* ---------- visit counts: what was opened, never who opened it ---------- */
   let own = false, counted = { visit: false, tabs: [], photos: [] }, unsent = { tabs: [], photos: [] };
