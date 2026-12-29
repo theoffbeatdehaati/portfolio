@@ -16,11 +16,20 @@
   const best = p => (p ? [...B.offers, ...(extra ? [extra.offer] : [])] : []).map(o => ({ o, off: discount(o, p) })).filter(x => x.off).sort((a, b) => b.off - a.off)[0];
   const total = () => (pack()?.price || 0) - (best(pack())?.off || 0) + addons().reduce((t, a) => t + a.price * a.n, 0);
 
+  /** book/#pick=model-shoot opens one package, also one that is not in the list. */
+  const slug = p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), picked = () => /^#pick=([\w-]+)$/.exec(location.hash)?.[1];
+  const hits = (date, h, p) => (B.taken[date] || []).some(b => b >= h && b < h + need(p));
+  const open1 = p => p.slots.map(t => [t.slice(0, 10), +t.slice(11)]).filter(([d, h]) => d >= B.from && d <= B.to && !hits(d, h, p));
+
   function start(data) {
+    const mine = picked() && !data.closed && data.packages.find(p => slug(p) === picked());
+    if (!data.closed) { data.packages = mine ? [mine] : data.packages.filter(p => !p.link); data.closed = !data.packages.length; }
     if (data.closed) { wait.replaceChildren('Online booking is closed right now. ', el('a', { href: '../#contact', textContent: 'Send me a message instead.' })); return; }
     B = data;
+    $('#ended').hidden = !picked() || !!mine; $('#others').hidden = !mine;
+    if (mine) { document.title = `${mine.name}, Rohit Agrawal Photography`; $('main > header h1').textContent = mine.name; $('#packs legend').textContent = 'What you get'; $('#how').textContent = 'Pick your time and fill in your details. I check it and confirm on WhatsApp. You pay nothing until then.'; $('#packs').after($('#when')); }
     $('.packs').replaceChildren(...B.packages.map((p, i) => el('label', { className: 'pack' },
-      el('input', { type: 'radio', name: 'pack', value: i, required: true }),
+      el('input', { type: 'radio', name: 'pack', value: i, required: true, checked: !!mine }),
       el('b', {}, p.name, ...(p.best ? [el('em', { textContent: 'Most picked' })] : [])), el('span', { className: 'price' }),
       el('span', { textContent: `${p.who ? p.who + '. ' : ''}${long(p.minutes)}.` }), el('span', { className: 'in', textContent: p.points.map((x, n) => n && /^.[a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).join(', ') }))));
     $('#extras').hidden = !B.addons.length;
@@ -32,7 +41,7 @@
     $('#deals').hidden = !deals.length;
     $('#deals').replaceChildren(...deals.map(o => el('li', {}, el('b', { textContent: `${o.name}: ${o.kind === 'percent' ? o.value + '%' : rupees(o.value)} off` }), ` ${o.all ? 'every package' : o.packs.join(' and ')}${o.until ? `, if you book by ${short(o.until)}` : ''}.`)));
     $('.code').hidden = !B.codes;
-    if (B.payNow) $('#how').textContent = 'Choose a package and ask for a time. You get a QR code for the advance, and I confirm on WhatsApp.';
+    if (B.payNow) $('#how').textContent = `${mine ? 'Pick your time and fill in your details' : 'Choose a package and ask for a time'}. You get a QR code for the advance, and I confirm on WhatsApp.`;
     F.age.append(...B.ages.map(t => el('option', { textContent: t }))); F.purpose.append(...B.purposes.map(t => el('option', { textContent: t })));
     F.date.min = B.from; F.date.max = B.to;
     const list = (box, lines) => { box.hidden = !lines.length; $('ul', box).replaceChildren(...lines.map(t => el('li', { textContent: t }))); };
@@ -43,14 +52,27 @@
 
   /** The start times still free for this package on this day. */
   function free(date, p) {
+    if (p.slots) return open1(p).filter(x => x[0] === date).map(x => x[1]);
     if (!date || date < B.from || date > B.to || B.off.includes(new Date(date + 'T00:00Z').getUTCDay()) || B.shut.includes(date)) return [];
     const busy = B.taken[date] || [], out = [];
     for (let h = B.start; h + need(p) <= B.end; h++) if (!busy.some(b => b >= h && b < h + need(p))) out.push(h);
     return out;
   }
 
+  let drawn = '';
+  function drawSlots(p) {
+    const list = open1(p), key = p.name + list.join();
+    if (!list.some(([d, h]) => d === F.date.value && h === hour)) { F.date.value = ''; hour = null; }
+    if (key === drawn) return list.length; // drawing again would take the focus away
+    drawn = key;
+    $('.slots').replaceChildren(...[...new Set(list.map(x => x[0]))].map(d => el('div', {}, el('h3', { textContent: day(d) }), el('div', { className: 'hours' },
+      ...list.filter(x => x[0] === d).map(([, h]) => el('label', {}, el('input', { type: 'radio', name: 'slot', value: `${d} ${h}`, ariaLabel: `${day(d)}, ${clock(h)}`, checked: d === F.date.value && h === hour }), clock(h)))))));
+    return list.length;
+  }
+
   function show() {
-    const p = pack(), date = F.date.value, said = $('#when-said');
+    const p = pack(), said = $('#when-said'), left = p?.slots ? drawSlots(p) : 0, date = F.date.value;
+    $('.day').hidden = !!p?.slots; $('.slots').hidden = !p?.slots; if (!p?.slots) drawn = '';
     all('.pack').forEach((row, i) => {
       const k = B.packages[i], d = best(k), price = $('.price', row);
       price.replaceChildren(...(d ? [el('s', { textContent: rupees(k.price), ariaLabel: `Usual price ${rupees(k.price)}` }), rupees(k.price - d.off), el('small', { textContent: `${Math.max(1, Math.round(d.off / k.price * 100))}% off${d.o.until ? ` until ${short(d.o.until)}` : ''}` })] : [rupees(k.price)]));
@@ -62,11 +84,11 @@
     });
     const hours = date && p ? free(date, p) : [];
     if (!hours.includes(hour)) hour = null;
-    $('.hours').replaceChildren(...hours.map(h => el('label', {}, el('input', { type: 'radio', name: 'hour', value: h, checked: h === hour }), clock(h))));
-    said.textContent = !p ? 'Choose a package first, then a day.' : !date ? 'Choose a day to see the free times.'
+    $('.hours').replaceChildren(...(p?.slots ? [] : hours).map(h => el('label', {}, el('input', { type: 'radio', name: 'hour', value: h, checked: h === hour }), clock(h))));
+    said.textContent = !p ? 'Choose a package first, then a day.' : p.slots && hour === null ? (left ? `Choose one of these times. The shoot takes about ${long(p.minutes)}.` : 'All these times are booked. Message me and I will tell you if a new one opens.') : !date ? 'Choose a day to see the free times.'
       : date < B.from || date > B.to ? `Choose a day from ${day(B.from)} to ${day(B.to)}.`
       : !hours.length ? 'No free time on this day for this package. Please try another day.'
-      : hour !== null ? `${day(date)}, ${clock(hour)}. The ${p.name} shoot takes about ${long(p.minutes)}.` : `Start times for a shoot of about ${long(p.minutes)}.`;
+      : hour !== null ? `${day(date)}, ${clock(hour)}. The shoot takes about ${long(p.minutes)}.` : `Start times for a shoot of about ${long(p.minutes)}.`;
     const young = F.age.selectedIndex > 0 && F.age.selectedIndex <= B.minors, model = ['Modelling or acting', 'Child portfolio'].includes(F.purpose.value);
     all('.young').forEach(x => { x.hidden = !young; $('input', x).required = young; }); all('.model').forEach(x => { x.hidden = !model; });
     $('.sum dl').replaceChildren(...lines(true));
@@ -101,6 +123,7 @@
 
   form.addEventListener('input', e => {
     if (e.target.name === 'hour') hour = +e.target.value;
+    if (e.target.name === 'slot') { F.date.value = e.target.value.slice(0, 10); hour = +e.target.value.slice(11); }
     e.target.removeAttribute('aria-invalid'); $('.result').textContent = '';
     if (!['hour'].includes(e.target.name)) return show();
     // Drawing the times again would take the focus away from the arrow keys.
@@ -108,9 +131,9 @@
   });
 
   function problem() {
-    const digits = F.phone.value.replace(/\D/g, '');
+    const digits = F.phone.value.replace(/\D/g, ''), fixed = pack()?.slots && ($('[name=slot]') || $('#when'));
     const list = [
-      [!pack(), $('[name=pack]'), 'Choose a package.'], [!F.date.value || !free(F.date.value, pack() || { minutes: 1 }).length, F.date, 'Choose a day with free times.'],
+      [!pack(), $('[name=pack]'), 'Choose a package.'], [!F.date.value || !free(F.date.value, pack() || { minutes: 1 }).length, fixed || F.date, fixed ? 'Choose one of the times.' : 'Choose a day with free times.'],
       [hour === null, $('[name=hour]') || F.date, 'Choose a start time.'],
       [!F.name.value.trim(), F.name, 'Add your name.'], [digits.length < 10, F.phone, 'Add your WhatsApp number, with all 10 digits.'],
       [!F.email.value.trim() || !F.email.validity.valid || !/\.[^\s@]+$/.test(F.email.value.trim()), F.email, 'Check your email address.'], [!F.age.value, F.age, 'Choose your age.'],
@@ -182,7 +205,7 @@
     $('.ref').textContent = `Your booking number is ${ref}`;
     $('dl', box).replaceChildren(...lines(false), el('div', {}, el('dt', { textContent: 'Total' }), el('dd', { textContent: rupees(total()) })));
     const wa = $('a.button', box); wa.hidden = !B.whatsapp;
-    wa.href = `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(`Hi, I am ${name}. I asked for a ${pack().name} shoot on ${day(F.date.value)} at ${clock(hour)}. My booking number is ${ref}.`)}`;
+    wa.href = `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(`Hi, I am ${name}. I asked for a ${pack().name.replace(/ shoot$/i, '')} shoot on ${day(F.date.value)} at ${clock(hour)}. My booking number is ${ref}.`)}`;
     if (B.payNow && link) {
       $('#next').textContent = 'Pay the advance now. I confirm your time on WhatsApp after I receive it.';
       post({ pay: link }).then(d => { if (d.upi) $('#next').after(payBox(d)); }).catch(console.error);

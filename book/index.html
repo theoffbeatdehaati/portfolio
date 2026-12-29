@@ -29,14 +29,17 @@
   <form id="book" novalidate hidden>
     <div class="parts">
       <fieldset id="packs"><legend>Choose your package</legend>
+        <p id="ended" role="status" hidden>This offer is not open any more. Here are my other packages.</p>
         <p class="hint-line">Every shoot is in my indoor studio in HSR Layout, Bangalore. Bring your own outfits.</p>
-        <div class="packs"></div></fieldset>
+        <div class="packs"></div>
+        <p id="others" hidden><a href="./">See all packages</a></p></fieldset>
 
       <fieldset id="extras"><legend>Anything extra?</legend><div class="extras"></div></fieldset>
 
       <fieldset id="when"><legend>Pick a day and time</legend>
         <label class="day">Day <input type="date" name="date" required></label>
         <div class="hours" role="radiogroup" aria-label="Start time"></div>
+        <div class="slots" role="radiogroup" aria-label="Day and time" hidden></div>
         <p class="hint-line" id="when-said" role="status">Choose a day to see the free times.</p></fieldset>
 
       <fieldset id="you"><legend>About you</legend>

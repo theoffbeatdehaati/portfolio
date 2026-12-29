@@ -44,6 +44,8 @@ legend { padding: 0; margin-bottom: 14px; font: 300 clamp(28px, 3vw, 44px)/1.2 v
 .day { max-width: 280px; }
 .hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 22px 0 14px; }
 .hours:empty { display: none; }
+.slots h3 { margin: 22px 0 0; font: 500 18px/1.4 var(--text); } .slots .hours { margin: 10px 0 14px; }
+.day[hidden], .slots[hidden] { display: none; } #others { margin-top: 14px; }
 .hours label { position: relative; display: grid; place-items: center; align-content: center; min-height: 50px; padding-top: 2px; border: 1px solid var(--dim); color: var(--linen); font-weight: 500; cursor: pointer; }
 .hours input { position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; opacity: 0; cursor: pointer; }
 .hours label:hover { border-color: var(--brass); color: var(--brass); }
