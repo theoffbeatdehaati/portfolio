@@ -116,7 +116,7 @@
     $('#insta').hidden = !ig.length;
     $('#insta').replaceChildren(...ig.map(h => el('li', {}, el('a', { href: `https://www.instagram.com/${encodeURIComponent(h)}/`, target: '_blank', rel: 'noopener', 'aria-label': `Instagram: ${h}` }, el('span', { textContent: 'Instagram' }), `@${h}`))));
     document.querySelectorAll('[data-reels]').forEach(a => { a.hidden = !S.reels; });
-    layoutAll();
+    layoutAll(); showDoor();
     $('#ask').hidden = !(S.form && S.api);
     $('#ask-wa').hidden = !wa;
     document.querySelectorAll('a[href="#contact"]').forEach(a => { a.hidden = !(wa || ig.length || S.email || (S.form && S.api)); });
@@ -386,7 +386,7 @@
     [i + 1, i - 1].forEach(n => { if (f.photos[n]) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = src(f.photos[n], width()); } });
     if (!viewer.open) {
       opening('photos', p.id);
-      const tile = tileOf(p.id), open = () => { if (tile) tile.style.viewTransitionName = ''; big.style.viewTransitionName = 'photo'; viewer.showModal(); };
+      const tile = walk.open ? null : tileOf(p.id), open = () => { if (tile) tile.style.viewTransitionName = ''; big.style.viewTransitionName = 'photo'; viewer.showModal(); };
       if (tile && moving() && document.startViewTransition) {
         tile.style.viewTransitionName = 'photo';
         document.startViewTransition(open).finished.finally(() => { big.style.viewTransitionName = ''; });
@@ -458,6 +458,7 @@
     old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: moving() ? 1100 : 1, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove());
     playing = setTimeout(turn, SHOW);
   }
+  viewer.addEventListener('close', () => { stop(); zoom(false); }); // also when the browser's Back button closes it
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) stop(); });
 
   function close() {
@@ -477,7 +478,7 @@
     else if (d) step(d === 'next' ? 1 : -1);
   });
   addEventListener('keydown', e => {
-    if (!view) return;
+    if (!view || !viewer.open) return;
     if (playing) { if (e.key !== 'Escape') { e.preventDefault(); stop(); } return; }
     if (e.key === 'ArrowRight') step(1);
     if (e.key === 'ArrowLeft') step(-1);
@@ -496,15 +497,134 @@
     else if (dy > 90) close();
   }, { passive: true });
 
+  /* ---------- the exhibition: a dark hall to walk through, one room for each gallery ---------- */
+  const walk = $('#walk'), hall = $('.hall');
+  let things = [], rooms = [], spot0 = 0, goal = 0, stepBy = 800, alone = true, walking = 0, walkHere = false, sway = 0, swayTo = 0, last = 0, builtFor = '';
+  function showDoor() { $('.enter').hidden = !(moving() && folders.length); }
+  $('.enter').onclick = () => { walkHere = true; };
+  function hang() {
+    const list = tabs().filter(f => f.photos.length), key = JSON.stringify(list.map(f => [f.name, f.photos.length])) + S.whatsapp;
+    if (key === builtFor) return;
+    builtFor = key; things = []; rooms = []; spot0 = goal = 0;
+    let side = -1, slot = 0; // slot: how many steps into the hall a thing stands
+    for (const f of list) {
+      slot += things.length ? .6 : 0;
+      rooms.push({ name: f.name, at: slot });
+      things.push({ kind: 'name', s: slot, node: el('p', { className: 'room', textContent: f.name }) });
+      slot += 1.7;
+      for (const p of mixed(f.photos, 6)) {
+        const img = el('img', { alt: '', draggable: false, decoding: 'async', referrerPolicy: 'no-referrer' }), floor = el('img', { alt: '', draggable: false, decoding: 'async', referrerPolicy: 'no-referrer', className: 'floor' });
+        const node = el('button', { className: 'hung', type: 'button', 'aria-label': `Open a photograph from ${f.name}` }, img, floor);
+        const t = { kind: 'photo', s: slot++, node, img, floor, p, side: side *= -1, r: Math.min(Math.max(p.w / p.h, .5), 2) };
+        img.onerror = () => { t.gone = true; node.hidden = true; };
+        node.onclick = () => { if (dragged) return; openedHere = true; location.hash = `#/${f.slug}/${encodeURIComponent(p.id)}`; };
+        things.push(t);
+      }
+    }
+    const wa = String(S.whatsapp).replace(/\D/g, ''), end = el('div', { className: 'room last' }, el('p', { textContent: 'Your photographs could hang here.' }));
+    end.append(el('div', { className: 'actions' }, wa ? el('a', { className: 'button', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: 'Book on WhatsApp' }) : '', el('button', { className: 'button' + (wa ? ' quiet' : ''), type: 'button', textContent: 'See all photographs', onclick: () => { location.hash = '#/'; $('#work').scrollIntoView({ behavior: 'instant' }); } })));
+    things.push({ kind: 'end', s: slot + .6, node: end });
+    hall.replaceChildren(...things.map(t => t.node));
+    things.forEach((t, i) => { t.node.style.zIndex = things.length - i; });
+    measure();
+  }
+  function measure() {
+    const W = innerWidth, H = innerHeight, phone = W < 800, far = Math.max(760, Math.min(W, 1500) * .85), was = stepBy;
+    stepBy = far * (phone ? .8 : .7);
+    spot0 *= stepBy / was; goal *= stepBy / was;
+    hall.style.perspective = `${far}px`;
+    for (const t of things) if (t.kind === 'photo') {
+      const w = Math.min(H * (phone ? .5 : .62) * t.r, W * (phone ? .84 : .42)), h = w / t.r;
+      Object.assign(t.node.style, { width: `${w}px`, height: `${h}px`, marginLeft: `${-w / 2}px`, marginTop: `${-h / 2}px` });
+      t.x = t.side * (phone ? W * .27 : Math.max(W * .27, w * .62));
+    }
+  }
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  const end = () => (things.at(-1).s - .1) * stepBy;
+  function paint() {
+    things.forEach(t => {
+      const d = t.s * stepBy - spot0, near = t.kind === 'photo' ? -stepBy * .62 : t.kind === 'name' ? -stepBy * .1 : -1e9;
+      const on = d > near && d < stepBy * 7 && !t.gone;
+      if (on !== t.on) { t.on = on; t.node.style.display = on ? '' : 'none'; }
+      if (!t.img?.src && t.img && d < stepBy * 9 && d > -stepBy) t.img.src = t.floor.src = src(t.p, 800);
+      if (!on) return;
+      const fade = clamp((d - near) / (stepBy * (t.kind === 'name' ? .7 : .35)), 0, 1) * clamp(1.15 - d / (stepBy * 6.2), 0, 1);
+      t.node.style.opacity = t.kind === 'end' ? clamp(1.3 - d / (stepBy * 3), 0, 1) : fade.toFixed(3);
+      const turn = t.kind === 'photo' ? -t.side * (12 + 44 * clamp(d / (stepBy * 2.6), 0, 1)) : 0;
+      t.node.style.transform = `translate3d(${((t.x || 0) + sway * (d / stepBy) * 26).toFixed(1)}px, 0, ${(-d).toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)`;
+      t.node.style.pointerEvents = d < stepBy * 3.2 ? '' : 'none';
+    });
+    const here = roomAt();
+    if (walk.dataset.room !== String(here)) { walk.dataset.room = here; $('.where', walk).textContent = rooms[here].name; opening('tabs', rooms[here].name); $('[data-walk="-1"]').disabled = !here; $('[data-walk="1"]').disabled = here === rooms.length - 1; }
+  }
+  const roomAt = () => { let n = 0; rooms.forEach((r, i) => { if (r.at * stepBy <= spot0 + stepBy * .6) n = i; }); return n; };
+  function stride(now) {
+    walking = 0;
+    if (!walk.open) return;
+    const dt = Math.min(now - last, 60); last = now;
+    if (!viewer.open) {
+      if (alone) goal += dt * stepBy / 2600;
+      goal = clamp(goal, -stepBy * .9, end());
+      spot0 += (goal - spot0) * (1 - Math.exp(-dt / 190));
+      sway += (swayTo - sway) * .06;
+      paint();
+    }
+    walking = requestAnimationFrame(stride);
+  }
+  function move(by) { if (alone) { alone = false; walk.classList.add('led'); } goal = clamp(goal + by, -stepBy * .9, end()); }
+  function enterWalk() {
+    if (walk.open) return;
+    hang();
+    spot0 = goal = -stepBy * .9; alone = true; sway = swayTo = 0; walk.classList.remove('led');
+    walk.showModal(); hall.focus({ preventScroll: true });
+    last = performance.now(); paint();
+    if (!walking) walking = requestAnimationFrame(stride);
+  }
+  function leaveWalk() {
+    if (walkHere) { walkHere = false; history.back(); } else location.replace('#/');
+  }
+  walk.addEventListener('close', () => { walkHere = false; });
+  walk.addEventListener('cancel', e => { e.preventDefault(); leaveWalk(); });
+  walk.addEventListener('click', e => {
+    const d = e.target.dataset.walk;
+    if (d === 'leave') leaveWalk();
+    else if (d) { const r = rooms[clamp(roomAt() + +d, 0, rooms.length - 1)]; move(0); goal = (r.at - .5) * stepBy; }
+  });
+  walk.addEventListener('wheel', e => { e.preventDefault(); move((e.deltaY || e.deltaX) * (e.deltaMode ? 30 : 1) * 1.5); }, { passive: false });
+  walk.addEventListener('keydown', e => {
+    const by = { ArrowUp: 1, ArrowRight: 1, PageDown: 3, ArrowDown: -1, ArrowLeft: -1, PageUp: -3 }[e.key];
+    if (by) { e.preventDefault(); move(by * stepBy); }
+  });
+  let drag = null, dragged = false;
+  hall.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0 }; dragged = false; });
+  hall.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') swayTo = -(e.clientX / innerWidth - .5) * 2;
+    if (!drag) return;
+    const by = (drag.y - e.clientY) + (drag.x - e.clientX);
+    if (!dragged && Math.abs(by) < 8) return;
+    dragged = true;
+    drag.v = by / Math.max(1, e.timeStamp - drag.t);
+    Object.assign(drag, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    move(by * 3.2);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => hall.addEventListener(t, () => { if (drag && dragged) move(drag.v * 420); drag = null; }));
+  addEventListener('resize', () => { if (things.length) { measure(); if (walk.open) paint(); } });
+
   /* ---------- addresses: #/wedding and #/wedding/<photo> ---------- */
   function route(redraw) {
     if (!ready) return;
-    if (location.hash && !location.hash.startsWith('#/')) return; // plain in-page links
+    if (location.hash && !location.hash.startsWith('#/')) return walk.close(); // plain in-page links
     let [tab = '', id = ''] = location.hash.slice(2).split(/\/(.*)/s).map(s => { try { return decodeURIComponent(s); } catch { return ''; } });
     if (tab.startsWith('picks=') && tab === ownPage && !id && tab !== picksTab()) { // a like was taken back on this page
       tab = picksTab(); history.replaceState(null, '', `#/${tab}`);
     }
+    if (tab === 'walk' && moving() && folders.length) {
+      if (drawn === null) { drawn = ''; draw(''); }
+      if (viewer.open) { view = null; viewer.close(); }
+      return enterWalk();
+    }
     if (tab && !findTab(tab)) { tab = ''; id = ''; }
+    if (walk.open && !id) walk.close();
     if (tab) opening('tabs', findTab(tab).name);
     const first = drawn === null;
     if (redraw === true || drawn !== tab) {
@@ -530,7 +650,7 @@
   });
 
   // Makes saving a photo harder. It cannot stop screenshots.
-  ['contextmenu', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (e.target.closest('.rows, .stage, .hero-photo, .reel')) e.preventDefault(); }));
+  ['contextmenu', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (e.target.closest('.rows, .stage, .hero-photo, .reel, .hall')) e.preventDefault(); }));
 
   /* ---------- contact form ---------- */
   const form = $('#ask'), result = $('.result');
@@ -568,7 +688,7 @@
   };
 
   /* ---------- sharing ---------- */
-  function toast(t) { const n = $('#toast'); (viewer.open ? viewer : document.body).append(n); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), 2600); }
+  function toast(t) { const n = $('#toast'); (viewer.open ? viewer : walk.open ? walk : document.body).append(n); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), 2600); }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-share]');
     if (!b) return;
@@ -583,7 +703,7 @@
 
   /* ---------- data ---------- */
   function use(data, redraw) {
-    const used = new Set(['reels']);
+    const used = new Set(['reels', 'walk']);
     S.reels = data.site?.reels || null;
     folders = data.folders.map(f => {
       let s = slug(f.name), n = 2;
@@ -596,7 +716,7 @@
     kinds.value = kept;
     ready = true;
     if (!previewing) apply(data.site || {});
-    openHero();
+    openHero(); showDoor();
     route(redraw);
   }
   async function start() {

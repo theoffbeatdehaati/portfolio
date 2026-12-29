@@ -37,7 +37,10 @@
   </nav>
   <div class="hero-text">
     <h1></h1>
-    <p class="role"></p>
+    <div class="hero-side">
+      <p class="role"></p>
+      <a class="button quiet enter" href="#/walk" hidden>Walk through the exhibition</a>
+    </div>
   </div>
 </header>
 
@@ -89,6 +92,17 @@
     <button type="button" data-do="zoom" aria-pressed="false">Zoom</button>
     <button type="button" data-do="play">Slideshow</button>
     <button type="button" data-do="next" aria-label="Next photograph">Next</button>
+  </div>
+</dialog>
+<dialog id="walk" aria-label="Exhibition">
+  <div class="hall" tabindex="-1"></div>
+  <p class="hint">Scroll or swipe to walk. Tap a photograph to see it closely.</p>
+  <div class="bar">
+    <button type="button" data-walk="leave">Leave</button>
+    <button type="button" data-walk="-1" aria-label="Previous room">Back</button>
+    <span class="where"></span>
+    <button type="button" data-walk="1">Next room</button>
+    <button type="button" data-share="walk">Share</button>
   </div>
 </dialog>
 <dialog id="player" aria-label="Reel">
