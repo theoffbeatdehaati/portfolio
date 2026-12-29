@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, clients: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, poses: null, clients: null, reviews: null, season: '', seasonUntil: '', greeting: '', ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -66,6 +66,59 @@
   hero.addEventListener('touchmove', e => aim(e.touches[0]), { passive: true });
   ['touchend', 'touchcancel'].forEach(t => hero.addEventListener(t, rest));
 
+  /* ---------- the season: a little gold in the lamp light, or snow ---------- */
+  const sky = $('.sky'), skySwitch = $('#sky');
+  let bits = [], skyRun = 0, skySeen = true, skyThen = 0, skyKind = '', skyOff = false;
+  try { skyOff = localStorage.getItem('season') === 'off'; } catch {}
+  function season() {
+    const live = S.season && (!S.seasonUntil || new Date().toLocaleDateString('sv') <= S.seasonUntil), can = live && moving();
+    const greet = $('.greet');
+    greet.textContent = S.greeting; greet.hidden = !(live && S.greeting);
+    skySwitch.hidden = !can;
+    skySwitch.textContent = `Turn ${S.season === 'snow' ? 'snow' : 'sparkle'} ${skyOff ? 'on' : 'off'}`;
+    sky.hidden = !can || skyOff;
+    if (skyKind !== S.season) { skyKind = S.season; bits = []; }
+    if (!sky.hidden && skySeen && !skyRun) skyRun = requestAnimationFrame(shine);
+  }
+  skySwitch.onclick = () => { skyOff = !skyOff; try { skyOff ? localStorage.setItem('season', 'off') : localStorage.removeItem('season'); } catch {} season(); };
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { skySeen = e.isIntersecting; season(); }).observe(hero);
+  // One soft dot and one star, drawn once and stamped again and again: far cheaper than a glow for each.
+  function stamp(rgb, star) {
+    const c = el('canvas', { width: 48, height: 48 }), p = c.getContext('2d');
+    const glow = (r, a) => { const g = p.createRadialGradient(24, 24, 0, 24, 24, r); g.addColorStop(0, `rgb(${rgb} / ${a})`); g.addColorStop(1, `rgb(${rgb} / 0)`); p.fillStyle = g; };
+    glow(star ? 9 : 24, 1); p.fillRect(0, 0, 48, 48);
+    if (star) { glow(24, .9); p.fillRect(23.2, 0, 1.6, 48); p.fillRect(0, 23.2, 48, 1.6); }
+    return c;
+  }
+  let stamps = null;
+  function shine(now) {
+    skyRun = 0;
+    if (sky.hidden || !skySeen) return;
+    skyRun = requestAnimationFrame(shine);
+    if (now - skyThen < 32 || $('#walk').open) return; // 30 pictures a second are plenty for something this slow
+    const past = Math.min(100, now - skyThen) / 1000, snow = skyKind === 'snow', sharp = Math.min(2, devicePixelRatio || 1);
+    skyThen = now;
+    const w = Math.round(sky.clientWidth * sharp), h = Math.round(sky.clientHeight * sharp);
+    if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; }
+    stamps ||= { gold: [stamp('255 214 140'), stamp('255 220 150', true)], snow: [stamp('255 250 242')] };
+    const p = sky.getContext('2d'), many = (snow ? 1.5 : 1) * (innerWidth < 720 ? 16 : 26), rnd = (a, b) => a + Math.random() * (b - a), own = hero.classList.contains('own-cover');
+    const born = first => snow ? { x: Math.random(), y: first ? Math.random() : -.03, s: rnd(3, 8), v: rnd(.03, .07), t: 0, end: 60, w: rnd(0, 7) }
+      : { x: (own ? .6 : .5) + rnd(-.24, .24) + rnd(-.18, .18), y: rnd(.1, .72), s: rnd(4, 9), v: rnd(.006, .02), t: first ? rnd(0, 6) : 0, end: rnd(6, 11), w: rnd(0, 7), star: Math.random() < .28 };
+    while (bits.length < many) bits.push(born(true));
+    p.clearRect(0, 0, w, h);
+    bits.forEach((b, i) => {
+      b.t += past; b.y += b.v * past; b.x += Math.sin(b.t * .7 + b.w) * .008 * past;
+      if (hero.classList.contains('aimed')) { // they float away from the mouse or finger
+        const dx = b.x - light.x / 100, dy = b.y - light.y / 100, d = Math.hypot(dx, dy) || 1;
+        if (d < .16) { b.x += dx / d * (.16 - d) * past; b.y += dy / d * (.16 - d) * past; }
+      }
+      if (b.t > b.end || b.y > 1.03) return void (bits[i] = born(false));
+      const fade = snow ? .6 : Math.sin(Math.PI * b.t / b.end) * (.45 + .55 * Math.sin(b.t * 1.6 + b.w) ** 2), size = b.s * (b.star ? 2.6 : 1) * sharp;
+      p.globalAlpha = fade;
+      p.drawImage(stamps[skyKind][b.star ? 1 : 0], b.x * w - size / 2, b.y * h - size / 2, size, size);
+    });
+  }
+
   /* ---------- everything the admin page can change ---------- */
   let coverNow = '';
   // The intro may use "# heading" and "**strong words**". Everything stays plain text, never HTML.
@@ -116,7 +169,7 @@
     $('#insta').hidden = !ig.length;
     $('#insta').replaceChildren(...ig.map(h => el('li', {}, el('a', { href: `https://www.instagram.com/${encodeURIComponent(h)}/`, target: '_blank', rel: 'noopener', 'aria-label': `Instagram: ${h}` }, el('span', { textContent: 'Instagram' }), `@${h}`))));
     document.querySelectorAll('[data-reels]').forEach(a => { a.hidden = !S.reels; });
-    drawClients();
+    drawClients(); season();
     layoutAll(); showDoor();
     $('#ask').hidden = !(S.form && S.api);
     $('#ask-wa').hidden = !wa;
@@ -197,7 +250,7 @@
     if (view) { const b = $('[data-do=like]'), on = likes.includes(view.photos[view.i].id); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'Liked' : 'Like'; }
   }
 
-  const findTab = s => s.startsWith('picks=') ? picks(s) : s === 'poses' ? S.poses && { name: 'Model Poses', slug: 'poses', photos: [] } : s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
+  const findTab = s => s.startsWith('picks=') ? picks(s) : s === 'poses' ? S.poses && { name: 'Model Poses', slug: 'poses', photos: [] } : s === 'reviews' ? S.reviews && { name: 'Hear from our clients', slug: 'reviews', photos: [] } : s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
 
   const lights = 'IntersectionObserver' in window && new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target: img }) => {
     if (!isIntersecting) return;
@@ -280,7 +333,7 @@
   // The order chosen on the admin page; anything new follows, in the order it came.
   const tabs = () => {
     const place = t => { const i = S.order.indexOf(t.name); return i < 0 ? S.order.length : i; };
-    return [...folders, ...(S.reels ? [findTab('reels')] : []), ...(S.poses ? [findTab('poses')] : [])].sort((a, b) => place(a) - place(b));
+    return [...folders, ...(S.reels ? [findTab('reels')] : []), ...(S.poses ? [findTab('poses')] : []), ...(S.reviews ? [findTab('reviews')] : [])].sort((a, b) => place(a) - place(b));
   };
 
   let lineAt = '';
@@ -307,10 +360,11 @@
     drawTabs(tab);
     const g = $('#gallery');
     hold();
+    if (tab === 'reviews') { g.replaceChildren(kindWords()); return layoutAll(); }
     if (tab === 'poses') { g.replaceChildren(poses()); return layoutAll(); }
     if (!folders.length && !S.reels) { g.replaceChildren(el('p', { className: 'note', textContent: 'No galleries are shared yet. New work will appear here soon.' })); return layoutAll(); }
     if (!tab) {
-      g.replaceChildren(...tabs().filter(f => f.slug !== 'poses').map((f, i) => { // the home page holds only the photographer's own work
+      g.replaceChildren(...tabs().filter(f => f.slug !== 'poses' && f.slug !== 'reviews').map((f, i) => { // the home page holds only the photographer's own work
         if (f.slug === 'reels') return section(el('a', { href: '#/reels', textContent: 'Reels' }), '', reels());
         const more = el('a', { className: 'link', href: `#/${f.slug}`, textContent: `See ${f.photos.length === 1 ? 'the photograph' : `all ${f.photos.length}`}` });
         return section(el('a', { href: `#/${f.slug}`, textContent: f.name }), more, rows(mixed(f.photos, 14), f.slug, !i, i % 2 ? [false, true] : [true, false]));
@@ -331,6 +385,21 @@
       g.replaceChildren(section(f.name, doing, rows(f.photos, tab, true)));
     }
     layoutAll(); showLikes();
+  }
+
+  /* ---------- reviews: chosen Google reviews ---------- */
+  function kindWords() {
+    const r = S.reviews, box = el('div', { className: 'words' }), body = el('div', {});
+    const one = v => el('figure', { className: v.text.length < 125 ? 'short' : '' }, el('blockquote', { textContent: v.text }),
+      el('figcaption', {}, el('span', { textContent: v.name }), el('i', { role: 'img', ariaLabel: `${v.stars} out of 5 stars`, textContent: '★'.repeat(v.stars) })));
+    box.append(...r.list.slice(0, 9).map(one));
+    body.append(el('p', { className: 'rated', textContent: `${r.rating ? `Rated ${r.rating} out of 5 on Google${r.count ? ` from ${r.count} reviews` : ''}. ` : ''}These are some of the 4 and 5 star reviews, in the words of the people who wrote them.` }), box);
+    if (r.list.length > 9) {
+      const more = el('button', { className: 'button quiet', type: 'button', textContent: `Show all ${r.list.length}` });
+      more.onclick = () => { const next = r.list.slice(9).map(one); box.append(...next); more.remove(); next[0].tabIndex = -1; next[0].focus({ preventScroll: true }); };
+      body.append(more);
+    }
+    return section('Hear from our clients', r.link ? el('a', { className: 'link', href: r.link, target: '_blank', rel: 'noopener', textContent: 'Read all reviews on Google' }) : '', body);
   }
 
   /* ---------- model poses: boards read straight from Pinterest ---------- */
@@ -788,9 +857,9 @@
 
   /* ---------- data ---------- */
   function use(data, redraw) {
-    const used = new Set(['reels', 'walk', 'poses']);
+    const used = new Set(['reels', 'walk', 'poses', 'reviews']);
     S.reels = data.site?.reels || null;
-    if (!previewing) S.poses = data.site?.poses || null;
+    if (!previewing) { S.poses = data.site?.poses || null; S.reviews = data.site?.reviews || null; }
     folders = data.folders.map(f => {
       let s = slug(f.name), n = 2;
       while (used.has(s)) s = `${slug(f.name)}-${n++}`;
@@ -833,10 +902,10 @@
     if (!e.data || !e.data.portfolioPreview || !(from.endsWith('.googleusercontent.com') || from === location.hostname)) return;
     previewing = true;
     const { api, ...site } = e.data.portfolioPreview;
-    const was = JSON.stringify([S.order, S.poses]);
+    const was = JSON.stringify([S.order, S.poses, S.reviews]);
     apply(site);
     lineAt = '';
-    if (ready) { if (JSON.stringify([S.order, S.poses]) !== was) { if (drawn === 'poses' && !S.poses) location.hash = '#/'; else draw(drawn || ''); } else drawTabs(drawn || ''); }
+    if (ready) { if (JSON.stringify([S.order, S.poses, S.reviews]) !== was) { if ((drawn === 'poses' && !S.poses) || (drawn === 'reviews' && !S.reviews)) location.hash = '#/'; else draw(drawn || ''); } else drawTabs(drawn || ''); }
   });
   start();
 

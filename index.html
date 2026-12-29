@@ -30,6 +30,7 @@
       width="1500" height="2008" fetchpriority="high"
       alt="A woman in a white shirt holds a tilted lamp and looks up into its light">
     <div class="dark"></div>
+    <canvas class="sky" aria-hidden="true" hidden></canvas>
     <button class="lamp" type="button" aria-pressed="true" aria-label="Lamp" title="Switch the lamp on or off"></button>
   </div>
   <nav class="hero-nav" aria-label="Main">
@@ -38,8 +39,10 @@
   <div class="hero-text">
     <h1></h1>
     <div class="hero-side">
+      <p class="greet" hidden></p>
       <p class="role"></p>
       <a class="button quiet enter" href="#/walk" hidden>Walk through the exhibition</a>
+      <button class="link" type="button" id="sky" hidden></button>
     </div>
   </div>
 </header>
