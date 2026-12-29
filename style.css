@@ -87,7 +87,7 @@ h1 { font-size: calc(clamp(52px, 10.6vw, 210px) * var(--title)); line-height: .9
 @media (max-width: 720px) {
   .clients { flex-wrap: wrap; justify-content: space-between; gap: 0 20px; padding-block: 6px 14px; }
   .clients h2 { font-size: 20px; }
-  #clients { order: 1; flex: 0 0 100vw; margin: 0 calc(var(--edge) * -1); }
+  #clients { order: 1; flex: 0 0 calc(100% + 2 * var(--edge)); margin: 0 calc(var(--edge) * -1); }
   .passing { --cell: 112px; --each: 3s; }
   .passing li { height: 40px; padding: 0 12px; }
   .passing span { font-size: 16px; }
