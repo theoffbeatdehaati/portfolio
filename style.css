@@ -78,12 +78,12 @@ h1 { font-size: calc(clamp(52px, 10.6vw, 210px) * var(--title)); line-height: .9
 .passing li { flex: none; display: grid; place-items: center; width: var(--cell); height: 52px; padding: 0 16px; }
 .passing img { width: 100%; height: 100%; min-height: 0; object-fit: contain; mix-blend-mode: multiply; }
 .passing span { font: 400 19px/1.1 var(--display); letter-spacing: -.03em; text-align: center; }
-.motion #clients { overflow: hidden; }
-.motion .passing { animation: pass calc(var(--n) * var(--each)) linear infinite; }
+.motion #clients { overflow: hidden; display: flex; justify-content: flex-end; }
+.motion .passing { flex: none; flex-direction: row-reverse; animation: pass calc(var(--n) * var(--each)) linear infinite; }
 .motion .passing .again { display: contents; }
 .motion .still .passing { animation-play-state: paused; }
 @media (hover: hover) { .motion #clients:hover .passing { animation-play-state: paused; } }
-@keyframes pass { from { transform: translateX(-50%); } }
+@keyframes pass { to { transform: translateX(50%); } } /* new logos enter on the left, so the row is laid from right to left to keep the order of the list */
 @media (max-width: 720px) {
   .clients { flex-wrap: wrap; justify-content: space-between; gap: 0 20px; padding-block: 6px 14px; }
   .clients h2 { font-size: 20px; }
