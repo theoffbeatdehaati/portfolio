@@ -130,7 +130,6 @@
     if (now === clientsNow) return; // drawing again would start the row from the beginning
     clientsNow = now;
     $('.clients').hidden = !list.length;
-    const half = list.length > 14 ? Math.ceil(list.length / 2) : list.length;
     const name = c => el('span', { textContent: c.name });
     const one = c => {
       const li = el('li');
@@ -138,14 +137,12 @@
       else li.append(el('img', { src: c.logo, alt: c.name, decoding: 'async', draggable: false, onerror: () => li.replaceChildren(name(c)) }));
       return li;
     };
-    $('#clients').replaceChildren(...[list.slice(0, half), list.slice(half)].filter(r => r.length).map(row => {
-      const wide = Array(Math.ceil(16 / row.length)).fill(row).flat(); // a short list still has to fill a wide screen
-      const line = el('div', { className: 'passing' }, el('ul', {}, ...row.map(one)));
-      line.style.setProperty('--time', `${wide.length * 5.5}s`);
-      if (wide.length > row.length) line.append(el('ul', { 'aria-hidden': 'true', className: 'again' }, ...wide.slice(row.length).map(one)));
-      line.append(el('ul', { 'aria-hidden': 'true', className: 'again' }, ...wide.map(one)));
-      return line;
-    }));
+    if (!list.length) return $('#clients').replaceChildren();
+    const wide = Array(Math.ceil(26 / list.length)).fill(list).flat(); // a short list still has to fill a wide screen
+    const again = row => el('ul', { 'aria-hidden': 'true', className: 'again' }, ...row.map(one));
+    const line = el('div', { className: 'passing' }, el('ul', {}, ...list.map(one)), again(wide.slice(list.length)), again(wide));
+    line.style.setProperty('--n', wide.length);
+    $('#clients').replaceChildren(line);
   }
   $('#still').onclick = e => {
     const on = $('.clients').classList.toggle('still');
