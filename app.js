@@ -1,5 +1,5 @@
 (() => {
-  const S = { cover: '', coverX: 50, intro: '', tile: 100, title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
+  const S = { cover: '', coverX: 50, intro: '', tile: 100, tilePhone: 0, big: true, order: [], title: 100, tab: 100, form: true, motion: true, watermark: true, watermarkAll: false, reels: null, ...window.SITE }, $ = (q, el = document) => el.querySelector(q);
   const KEY = 'gallery-v2', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let folders = [], ready = false, drawn = null, openedHere = false;
 
@@ -139,15 +139,15 @@
     return box;
   }
   function layout(box) {
-    const W = box.clientWidth, phone = innerWidth < 800, size = S.tile / 100;
-    if (!W || box.at === `${W} ${size} ${innerHeight > 700}`) return;
-    box.at = `${W} ${size} ${innerHeight > 700}`;
+    const W = box.clientWidth, phone = innerWidth < 800, size = (phone && S.tilePhone || S.tile) / 100, at = `${W} ${size} ${S.big} ${innerHeight > 700}`;
+    if (!W || box.at === at) return;
+    box.at = at;
     const gap = parseFloat(getComputedStyle(box).rowGap) || 0;
     const small = (phone ? 210 : Math.min(Math.max(W * .235, 230), 420)) * size;
     const large = phone ? (size < .7 ? small * 1.4 : W * 1.6) : Math.min(W * .5, Math.max(innerHeight * .82, 420)) * Math.max(size, .7);
     const lines = [], left = [...box.tiles];
     while (left.length) {
-      const plan = box.plan, big = plan ? plan[lines.length] : lines.length % (phone ? 3 : 4) === 0;
+      const plan = box.plan, big = S.big && (plan ? plan[lines.length] : lines.length % (phone ? 3 : 4) === 0);
       if (plan && lines.length === plan.length) break;
       const want = big ? large : small, line = [];
       let sum = 0;
@@ -182,14 +182,18 @@
     return el('section', {}, el('div', { className: 'head' }, el('h2', {}, title), extra), body);
   }
 
+  // The order chosen on the admin page; anything new follows, in the order it came.
+  const tabs = () => {
+    const place = t => { const i = S.order.indexOf(t.name); return i < 0 ? S.order.length : i; };
+    return [...folders, ...(S.reels ? [findTab('reels')] : [])].sort((a, b) => place(a) - place(b));
+  };
+
   let lineAt = '';
   apply({});
   document.fonts?.ready.then(() => { lineAt = ''; if (ready) drawTabs(drawn || ''); });
   function drawTabs(active) {
-    const tabs = [['', 'All'], ...folders.map(f => [f.slug, f.name])];
-    if (S.reels) tabs.push(['reels', 'Reels']);
     const row = $('.tabs-row'), left = row.scrollLeft;
-    row.replaceChildren(...tabs.map(([s, name]) => {
+    row.replaceChildren(...[['', 'All'], ...tabs().map(t => [t.slug, t.name])].map(([s, name]) => {
       const a = el('a', { href: `#/${s}`, textContent: name });
       if (s === active) a.setAttribute('aria-current', 'page');
       return a;
@@ -210,10 +214,11 @@
     hold();
     if (!folders.length && !S.reels) { g.replaceChildren(el('p', { className: 'note', textContent: 'No galleries are shared yet. New work will appear here soon.' })); return layoutAll(); }
     if (!tab) {
-      g.replaceChildren(...folders.map((f, i) => {
+      g.replaceChildren(...tabs().map((f, i) => {
+        if (f.slug === 'reels') return section(el('a', { href: '#/reels', textContent: 'Reels' }), '', reels());
         const more = el('a', { className: 'link', href: `#/${f.slug}`, textContent: `See ${f.photos.length === 1 ? 'the photograph' : `all ${f.photos.length}`}` });
         return section(el('a', { href: `#/${f.slug}`, textContent: f.name }), more, rows(mixed(f.photos, 14), f.slug, !i, i % 2 ? [false, true] : [true, false]));
-      }), ...(S.reels ? [section(el('a', { href: '#/reels', textContent: 'Reels' }), '', reels())] : []));
+      }));
     } else if (tab === 'reels') {
       g.replaceChildren(section('Reels', el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share these reels' }), reels()));
     } else {
@@ -476,8 +481,10 @@
     if (!e.data || !e.data.portfolioPreview || !(from.endsWith('.googleusercontent.com') || from === location.hostname)) return;
     previewing = true;
     const { api, ...site } = e.data.portfolioPreview;
+    const was = String(S.order);
     apply(site);
-    lineAt = ''; if (ready) drawTabs(drawn || '');
+    lineAt = '';
+    if (ready) { if (String(S.order) !== was) draw(drawn || ''); else drawTabs(drawn || ''); }
   });
   start();
 
