@@ -19,7 +19,7 @@
   /** book/#pick=model-shoot opens one package, also one that is not in the list. */
   const slug = p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), picked = () => /^#pick=([\w-]+)$/.exec(location.hash)?.[1];
   const hits = (date, h, p) => (B.taken[date] || []).some(b => b >= h && b < h + need(p));
-  const open1 = p => p.slots.map(t => [t.slice(0, 10), +t.slice(11)]).filter(([d, h]) => d >= B.from && d <= B.to && !hits(d, h, p));
+  const open1 = p => p.slots.map(t => [t.slice(0, 10), +t.slice(11)]).filter(([d, h]) => d >= B.from && d <= B.to && !B.shut.includes(d) && !hits(d, h, p));
 
   function start(data) {
     const mine = picked() && !data.closed && data.packages.find(p => slug(p) === picked());
@@ -53,10 +53,11 @@
   /** The start times still free for this package on this day. */
   function free(date, p) {
     if (p.slots) return open1(p).filter(x => x[0] === date).map(x => x[1]);
-    if (!date || date < B.from || date > B.to || B.off.includes(new Date(date + 'T00:00Z').getUTCDay()) || B.shut.includes(date)) return [];
-    const busy = B.taken[date] || [], out = [];
-    for (let h = B.start; h + need(p) <= B.end; h++) if (!busy.some(b => b >= h && b < h + need(p))) out.push(h);
-    return out;
+    if (!date || date < B.from || date > B.to || B.shut.includes(date)) return [];
+    // The same rules as mayStart() in Code.gs: the owner can add or remove single hours.
+    const off = B.off.includes(new Date(date + 'T00:00Z').getUTCDay()), has = (list, h) => !!list?.includes(`${date} ${h}`);
+    const working = h => has(B.plus, h) || (!off && h >= B.start && h < B.end), all = h => Array.from({ length: need(p) }, (_, i) => h + i).every(working);
+    return Array.from({ length: 24 }, (_, h) => h).filter(h => !hits(date, h, p) && (has(p.plus, h) || (!has(p.minus, h) && all(h))));
   }
 
   let drawn = '';
@@ -85,8 +86,9 @@
     const hours = date && p ? free(date, p) : [];
     if (!hours.includes(hour)) hour = null;
     $('.hours').replaceChildren(...(p?.slots ? [] : hours).map(h => el('label', {}, el('input', { type: 'radio', name: 'hour', value: h, checked: h === hour }), clock(h))));
-    said.textContent = !p ? 'Choose a package first, then a day.' : p.slots && hour === null ? (left ? `Choose one of these times. The shoot takes about ${long(p.minutes)}.` : 'All these times are booked. Message me and I will tell you if a new one opens.') : !date ? 'Choose a day to see the free times.'
+    said.textContent = !p ? 'Choose a package first, then a day.' : p.slots && hour === null ? (left ? `Choose one of these times. The shoot takes about ${long(p.minutes)}.` : 'No times are open right now. Message me and I will tell you when a new one opens.') : !date ? 'Choose a day to see the free times.'
       : date < B.from || date > B.to ? `Choose a day from ${day(B.from)} to ${day(B.to)}.`
+      : B.full?.includes(date) ? 'This day is fully booked. Please choose another day.' : B.shut.includes(date) ? 'The studio is closed on this day. Please choose another day.'
       : !hours.length ? 'No free time on this day for this package. Please try another day.'
       : hour !== null ? `${day(date)}, ${clock(hour)}. The shoot takes about ${long(p.minutes)}.` : `Start times for a shoot of about ${long(p.minutes)}.`;
     const young = F.age.selectedIndex > 0 && F.age.selectedIndex <= B.minors, model = ['Modelling or acting', 'Child portfolio'].includes(F.purpose.value);
@@ -159,7 +161,7 @@
     if (got.ok) return done(got.ref, got.pay);
     if (got.error === 'code') { extra = null; codeSaid(''); code.value = ''; show(); }
     if (['taken', 'shut', 'hours', 'changed'].includes(got.error)) await again(got.error);
-    say({ taken: 'Someone else just got this time. Choose another one; your other answers are still here.', code: 'Your offer code has ended. Check the new total and send again.', shut: 'This day is closed now. Choose another day.', hours: 'This time does not fit. Choose another one.', date: 'Choose another day.',
+    say({ taken: 'Someone else just got this time. Choose another one; your other answers are still here.', code: 'Your offer code has ended. Check the new total and send again.', shut: 'This day is closed now. Choose another day.', hours: 'This time is not open any more. Choose another one.', date: 'Choose another day.',
       changed: 'The packages or prices have just changed. Please check your choice and send again.', missing: 'Something is missing. Check your answers and send again.', closed: 'Online booking is closed right now.', busy: 'Too many requests right now. Please try again in an hour.' }[got.error]
       || `The request was not sent. Your answers are still here, so please try again${B.whatsapp ? ', or message me on WhatsApp' : ''}.`);
   };
@@ -167,7 +169,7 @@
   async function again(why) {
     try {
       const next = await load(); if (next.closed) return;
-      if (why !== 'changed') { B.taken = next.taken; B.off = next.off; B.shut = next.shut; B.start = next.start; B.end = next.end; hour = null; return show(); }
+      if (!['changed', 'hours'].includes(why)) { B.full = next.full; B.taken = next.taken; B.off = next.off; B.shut = next.shut; B.start = next.start; B.end = next.end; hour = null; return show(); }
       const p = pack().name, x = addons(), age = F.age.value, purpose = F.purpose.value;
       F.age.length = F.purpose.length = 1; start(next); F.age.value = age; F.purpose.value = purpose;
       const i = B.packages.findIndex(q => q.name === p); if (i >= 0) all('[name=pack]')[i].checked = true;
