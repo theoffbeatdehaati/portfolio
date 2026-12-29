@@ -95,6 +95,8 @@ dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeri
 #deals b { font-weight: 500; color: var(--brass); }
 .price s { display: block; font: 400 17px/1.3 var(--text); letter-spacing: 0; color: var(--dim); }
 .pack:has(:checked) .price s { color: #584841; }
+.price small { display: block; font: 500 16px/1.4 var(--text); letter-spacing: 0; color: var(--brass); }
+.pack:has(:checked) .price small { color: #6d3f0c; }
 .code { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 16px; margin-top: 12px; }
 .code label { flex: 1; min-width: 130px; }
 .code p { flex-basis: 100%; margin-top: 6px; }

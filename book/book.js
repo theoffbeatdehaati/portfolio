@@ -11,7 +11,7 @@
   const pack = () => B.packages[+(form.querySelector('[name=pack]:checked')?.value ?? -1)];
   const has = a => !!pack()?.points.some(p => p.toLowerCase() === a.name.toLowerCase());
   const addons = () => B.addons.flatMap((a, i) => { const box = $(`#x${i}`); return box.checked && !has(a) ? [{ name: a.name, price: a.price, n: +($(`#n${i}`)?.value || 1) }] : []; });
-  const discount = (o, p) => !o.all && !o.packs.includes(p.name) ? 0 : o.kind === 'percent' ? Math.round(p.price * o.value / 100) : Math.min(o.value, p.price);
+  const discount = (o, p) => !o.all && !o.packs.includes(p.name) ? 0 : o.kind === 'price' ? Math.max(0, p.price - o.value) : o.kind === 'percent' ? Math.round(p.price * o.value / 100) : Math.min(o.value, p.price);
   /** The best offer for a package: one offer for each booking. */
   const best = p => (p ? [...B.offers, ...(extra ? [extra.offer] : [])] : []).map(o => ({ o, off: discount(o, p) })).filter(x => x.off).sort((a, b) => b.off - a.off)[0];
   const total = () => (pack()?.price || 0) - (best(pack())?.off || 0) + addons().reduce((t, a) => t + a.price * a.n, 0);
@@ -28,8 +28,9 @@
       el('label', {}, el('input', { type: 'checkbox', id: `x${i}` }), el('span', { textContent: a.name })),
       ...(a.max > 1 ? [el('select', { id: `n${i}`, ariaLabel: `How many: ${a.name}`, hidden: true }, ...Array.from({ length: a.max }, (_, n) => el('option', { textContent: n + 1 })))] : []),
       el('span', { className: 'price' }))));
-    $('#deals').hidden = !B.offers.length;
-    $('#deals').replaceChildren(...B.offers.map(o => el('li', {}, el('b', { textContent: `${o.name}: ${o.kind === 'percent' ? o.value + '%' : rupees(o.value)} off` }), ` ${o.all ? 'every package' : o.packs.join(' and ')}${o.until ? `, if you book by ${short(o.until)}` : ''}.`)));
+    const deals = B.offers.filter(o => o.kind !== 'price'); // an offer price shows on its package
+    $('#deals').hidden = !deals.length;
+    $('#deals').replaceChildren(...deals.map(o => el('li', {}, el('b', { textContent: `${o.name}: ${o.kind === 'percent' ? o.value + '%' : rupees(o.value)} off` }), ` ${o.all ? 'every package' : o.packs.join(' and ')}${o.until ? `, if you book by ${short(o.until)}` : ''}.`)));
     $('.code').hidden = !B.codes;
     if (B.payNow) $('#how').textContent = 'Choose a package and ask for a time. You get a QR code for the advance, and I confirm on WhatsApp.';
     F.age.append(...B.ages.map(t => el('option', { textContent: t }))); F.purpose.append(...B.purposes.map(t => el('option', { textContent: t })));
@@ -52,7 +53,7 @@
     const p = pack(), date = F.date.value, said = $('#when-said');
     all('.pack').forEach((row, i) => {
       const k = B.packages[i], d = best(k), price = $('.price', row);
-      price.replaceChildren(...(d ? [el('s', { textContent: rupees(k.price), ariaLabel: `Usual price ${rupees(k.price)}` }), rupees(k.price - d.off)] : [rupees(k.price)]));
+      price.replaceChildren(...(d ? [el('s', { textContent: rupees(k.price), ariaLabel: `Usual price ${rupees(k.price)}` }), rupees(k.price - d.off), el('small', { textContent: `${Math.max(1, Math.round(d.off / k.price * 100))}% off${d.o.until ? ` until ${short(d.o.until)}` : ''}` })] : [rupees(k.price)]));
     });
     B.addons.forEach((a, i) => {
       const box = $(`#x${i}`), row = box.closest('.extra'), n = $(`#n${i}`), inside = has(a);
