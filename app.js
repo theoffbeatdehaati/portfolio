@@ -31,6 +31,41 @@
   }
   setTimeout(openHero, 3500);
 
+  // The shortlist button stays off the cover, where it would hide the text.
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => $('#shortlist').classList.toggle('on-cover', e.intersectionRatio > .35), { threshold: .35 }).observe(hero);
+
+  /* The light follows the mouse or finger, and goes back to the lamp afterwards. */
+  const dark = $('.dark'), light = { x: 0, y: 0, toX: 0, toY: 0, run: 0 };
+  function aim(e) {
+    if (!moving() || hero.classList.contains('lamp-off')) return;
+    const b = dark.getBoundingClientRect();
+    if (!hero.classList.contains('aimed')) {
+      const own = hero.classList.contains('own-cover');
+      if (!light.run) { light.x = own ? 60 : 53; light.y = own ? 30 : 20; }
+      hero.classList.add('aimed');
+    }
+    light.toX = (e.clientX - b.left) / b.width * 100; light.toY = (e.clientY - b.top) / b.height * 100;
+    if (!light.run) light.run = requestAnimationFrame(glide);
+  }
+  function rest() {
+    if (!hero.classList.contains('aimed')) return;
+    hero.classList.remove('aimed');
+    const own = hero.classList.contains('own-cover');
+    light.toX = own ? 60 : 53; light.toY = own ? 30 : 20;
+    if (!light.run) light.run = requestAnimationFrame(glide);
+  }
+  function glide() {
+    light.x += (light.toX - light.x) * .09; light.y += (light.toY - light.y) * .09;
+    const there = Math.abs(light.toX - light.x) + Math.abs(light.toY - light.y) < .1;
+    dark.style.setProperty('--lx', `${light.x.toFixed(2)}%`); dark.style.setProperty('--ly', `${light.y.toFixed(2)}%`);
+    light.run = there ? 0 : requestAnimationFrame(glide);
+    if (there && !hero.classList.contains('aimed')) { dark.style.removeProperty('--lx'); dark.style.removeProperty('--ly'); }
+  }
+  hero.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim(e); });
+  hero.addEventListener('pointerleave', rest);
+  hero.addEventListener('touchmove', e => aim(e.touches[0]), { passive: true });
+  ['touchend', 'touchcancel'].forEach(t => hero.addEventListener(t, rest));
+
   /* ---------- everything the admin page can change ---------- */
   let coverNow = '';
   // The intro may use "# heading" and "**strong words**". Everything stays plain text, never HTML.
@@ -107,7 +142,35 @@
   addEventListener('pagehide', sendCounts);
 
   /* ---------- galleries ---------- */
-  const findTab = s => s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
+  // A shortlist is a gallery whose address holds the photos: #/picks=<photo>.<photo>
+  const MAX_LIKES = 40;
+  let likes = [], ownPage = '';
+  try { likes = (JSON.parse(localStorage.getItem('likes')) || []).filter(id => typeof id === 'string').slice(0, MAX_LIKES); } catch {}
+  const photoOf = id => { for (const f of folders) { const p = f.photos.find(p => p.id === id); if (p) return p; } };
+  const liked = () => likes.filter(photoOf); // leaves out photos that have left the site
+  const picksTab = () => liked().length ? `picks=${liked().map(encodeURIComponent).join('.')}` : '';
+  function picks(s) {
+    const photos = [...new Set(s.slice(6).split('.'))].slice(0, MAX_LIKES).map(photoOf).filter(Boolean);
+    return photos.length && { name: 'Shortlist', slug: s, photos };
+  }
+  function like(id) {
+    const on = !likes.includes(id);
+    if (on && liked().length >= MAX_LIKES) return toast(`A shortlist holds ${MAX_LIKES} photographs`);
+    likes = on ? [...liked(), id] : likes.filter(x => x !== id);
+    try { localStorage.setItem('likes', JSON.stringify(likes)); } catch {}
+    if (on && likes.length === 1) toast('Added to your shortlist');
+    showLikes();
+    if (!viewer.open) route();
+  }
+  function showLikes() {
+    const n = liked().length, to = $('#shortlist'), tab = picksTab();
+    to.hidden = !n || (drawn || '').startsWith('picks=');
+    if (n) { to.href = `#/${tab}`; to.replaceChildren(el('span', { className: 'heart', 'aria-hidden': 'true' }), `Your shortlist: ${n}`); }
+    document.querySelectorAll('.rows a').forEach(a => a.classList.toggle('liked', likes.includes(a.firstChild.photo.id)));
+    if (view) { const b = $('[data-do=like]'), on = likes.includes(view.photos[view.i].id); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'Liked' : 'Like'; }
+  }
+
+  const findTab = s => s.startsWith('picks=') ? picks(s) : s === 'reels' ? S.reels && { name: 'Reels', slug: 'reels', photos: [] } : folders.find(f => f.slug === s);
 
   const lights = 'IntersectionObserver' in window && new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target: img }) => {
     if (!isIntersecting) return;
@@ -129,10 +192,12 @@
         img.dataset.retry = 1; img.removeAttribute('srcset');
         img.src = `https://drive.google.com/thumbnail?id=${p.id}&sz=w1000`;
       };
-      const a = el('a', { href: `#/${base}/${encodeURIComponent(p.id)}`, 'aria-label': `Open photograph ${i + 1}` }, img);
+      const a = el('a', { href: `#/${base}/${encodeURIComponent(p.id)}`, 'aria-label': `Open photograph ${i + 1}` }, img, el('span', { className: 'heart', 'aria-hidden': 'true', title: 'Like' }));
       a.r = r;
       a.style.setProperty('--r', r.toFixed(4));
-      a.onclick = () => { openedHere = true; };
+      a.onclick = e => {
+        if (e.target.className === 'heart') { e.preventDefault(); like(p.id); } else openedHere = true;
+      };
       if (lights) lights.observe(img); else img.classList.add('lit');
       return a;
     });
@@ -193,7 +258,7 @@
   document.fonts?.ready.then(() => { lineAt = ''; if (ready) drawTabs(drawn || ''); });
   function drawTabs(active) {
     const row = $('.tabs-row'), left = row.scrollLeft;
-    row.replaceChildren(...[['', 'All'], ...tabs().map(t => [t.slug, t.name])].map(([s, name]) => {
+    row.replaceChildren(...[['', 'All'], ...tabs().map(t => [t.slug, t.name]), ...(active.startsWith('picks=') ? [[active, 'Shortlist']] : [])].map(([s, name]) => {
       const a = el('a', { href: `#/${s}`, textContent: name });
       if (s === active) a.setAttribute('aria-current', 'page');
       return a;
@@ -222,10 +287,19 @@
     } else if (tab === 'reels') {
       g.replaceChildren(section('Reels', el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share these reels' }), reels()));
     } else {
-      const f = findTab(tab);
-      g.replaceChildren(section(f.name, el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: 'Share this gallery' }), rows(f.photos, tab, true)));
+      const f = findTab(tab), own = tab === picksTab(), short = tab.startsWith('picks=');
+      ownPage = own ? tab : '';
+      const doing = el('div', { className: 'doing' });
+      if (short && S.whatsapp) doing.append(el('button', { className: 'button', type: 'button', textContent: 'Send on WhatsApp', onclick: () => {
+        const t = `Hi ${S.name.split(' ')[0]}, I like ${f.photos.length === 1 ? 'this photograph' : `these ${f.photos.length} photographs`} and want to talk about a shoot.\n${location.href.split('#')[0]}#/${tab}`;
+        open(`https://wa.me/${String(S.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(t)}`, '_blank', 'noopener');
+      } }));
+      if (f.photos.length > 1) doing.append(el('button', { className: 'link', type: 'button', textContent: 'Slideshow', onclick: () => { openedHere = playNext = true; location.hash = `#/${tab}/${encodeURIComponent(f.photos[0].id)}`; } }));
+      doing.append(el('button', { className: 'link', type: 'button', 'data-share': 'folder', textContent: short ? 'Share this shortlist' : 'Share this gallery' }));
+      if (own) doing.append(el('button', { className: 'link', type: 'button', textContent: 'Clear', onclick: () => { likes = []; try { localStorage.removeItem('likes'); } catch {} showLikes(); route(); } }));
+      g.replaceChildren(section(f.name, doing, rows(f.photos, tab, true)));
     }
-    layoutAll();
+    layoutAll(); showLikes();
   }
 
   /* ---------- reels ---------- */
@@ -286,7 +360,7 @@
 
   /* ---------- one photograph ---------- */
   const viewer = $('#viewer'), stage = $('.stage'), big = $('.stage img');
-  let view = null; // { tab, photos, i }
+  let view = null, playing = 0, playNext = false, awake = null; // view: { tab, photos, i }
   const width = () => Math.min(1600, Math.ceil(Math.max(innerWidth, 800) * Math.min(devicePixelRatio || 1, 2) / 400) * 400);
 
   function show(tab, id) {
@@ -294,11 +368,12 @@
     if (i < 0) return false;
     view = { tab, photos: f.photos, i };
     const p = f.photos[i];
-    stage.classList.add('loading');
+    zoom(false); showLikes();
+    stage.classList.toggle('loading', !playing);
     big.referrerPolicy = 'no-referrer';
     big.width = p.w; big.height = p.h; big.style.width = 'auto'; big.style.height = 'auto';
     big.style.aspectRatio = `${p.w} / ${p.h}`;
-    big.src = src(p, 800);
+    big.src = src(p, playing ? width() : 800); // the slideshow has already loaded the large one
     const full = new Image();
     full.referrerPolicy = 'no-referrer';
     full.onload = () => { if (view && view.photos[view.i] === p) { big.src = full.src; stage.classList.remove('loading'); } };
@@ -317,6 +392,7 @@
         document.startViewTransition(open).finished.finally(() => { big.style.viewTransitionName = ''; });
       } else viewer.showModal();
     }
+    if (playNext) { playNext = false; startShow(); }
     return true;
   }
   const tileOf = id => {
@@ -324,29 +400,96 @@
     const b = im?.getBoundingClientRect();
     return b && b.bottom > 0 && b.top < innerHeight ? im : null;
   };
-  function step(d) {
-    const p = view && view.photos[view.i + d];
+  function step(d, around) {
+    const p = view && view.photos[around ? (view.i + d) % view.photos.length : view.i + d];
     if (p) { history.replaceState(null, '', `#/${view.tab}/${encodeURIComponent(p.id)}`); route(); }
   }
+
+  /* ---------- a closer look: tap to zoom, move to look around ---------- */
+  const SCALE = 2.4;
+  let at = [50, 50], zoomed = false;
+  function look(x, y) { at = [x, y].map(n => Math.min(100, Math.max(0, n))); big.style.transformOrigin = `${at[0]}% ${at[1]}%`; }
+  function zoom(on, x = 50, y = 50) {
+    if (on) look(x, y);
+    zoomed = on;
+    stage.classList.toggle('zoomed', on);
+    big.style.transform = on ? `scale(${SCALE})` : '';
+    $('[data-do=zoom]').setAttribute('aria-pressed', on);
+  }
+  const spot = e => { // where the pointer is on the photo, in percent of the stage around it
+    const s = stage.getBoundingClientRect(), w = big.offsetWidth, h = big.offsetHeight;
+    return [(e.clientX - s.left - (s.width - w) / 2) / w * 100, (e.clientY - s.top - (s.height - h) / 2) / h * 100];
+  };
+  big.addEventListener('click', e => { if (playing) return; zoomed ? zoom(false) : zoom(true, ...spot(e)); });
+  stage.addEventListener('pointermove', e => { if (zoomed && e.pointerType === 'mouse') look(...spot(e)); });
+
+  /* ---------- slideshow ---------- */
+  const SHOW = 4500;
+  function startShow() {
+    if (playing || !view || view.photos.length < 2) return;
+    zoom(false);
+    viewer.classList.add('playing');
+    playing = setTimeout(turn, SHOW);
+    drift();
+    viewer.requestFullscreen?.().catch(() => {});
+    navigator.wakeLock?.request('screen').then(l => { if (playing) awake = l; else l.release(); }).catch(() => {});
+    toast('Tap to stop');
+  }
+  function stop() {
+    if (!playing) return;
+    clearTimeout(playing); playing = 0;
+    viewer.classList.remove('playing');
+    big.getAnimations().forEach(a => a.cancel());
+    stage.querySelectorAll('.leaving').forEach(n => n.remove());
+    awake?.release().catch(() => {}); awake = null;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  const drift = () => { if (moving()) big.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }], { duration: SHOW + 1200, fill: 'forwards' }); };
+  async function turn() {
+    const token = playing, next = view.photos[(view.i + 1) % view.photos.length], im = new Image();
+    im.referrerPolicy = 'no-referrer'; im.src = src(next, width());
+    await Promise.race([im.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 8000))]);
+    if (!playing || playing !== token) return;
+    const old = big.cloneNode();
+    old.className = 'leaving'; old.alt = ''; old.style.transform = getComputedStyle(big).transform;
+    big.getAnimations().forEach(a => a.cancel());
+    big.after(old);
+    step(1, true); drift();
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: moving() ? 1100 : 1, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove());
+    playing = setTimeout(turn, SHOW);
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) stop(); });
+
   function close() {
     if (!view) return;
+    stop(); zoom(false);
     if (openedHere) { openedHere = false; history.back(); }
     else location.replace(`#/${view.tab}`);
   }
-  viewer.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  viewer.addEventListener('cancel', e => { e.preventDefault(); if (playing) stop(); else if (zoomed) zoom(false); else close(); });
   viewer.addEventListener('click', e => {
-    const d = e.target.dataset.do;
-    if (d === 'close') close(); else if (d) step(d === 'next' ? 1 : -1);
+    if (playing) return stop();
+    const d = e.target.closest('[data-do]')?.dataset.do;
+    if (d === 'close') close();
+    else if (d === 'like') like(view.photos[view.i].id);
+    else if (d === 'zoom') zoom(!zoomed);
+    else if (d === 'play') { e.stopPropagation(); startShow(); }
+    else if (d) step(d === 'next' ? 1 : -1);
   });
   addEventListener('keydown', e => {
     if (!view) return;
+    if (playing) { if (e.key !== 'Escape') { e.preventDefault(); stop(); } return; }
     if (e.key === 'ArrowRight') step(1);
     if (e.key === 'ArrowLeft') step(-1);
   });
   let touch = null;
-  stage.addEventListener('touchstart', e => { touch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  stage.addEventListener('touchstart', e => { touch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY, ...at] : null; }, { passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (!zoomed || !touch || e.touches.length !== 1) return;
+    look(touch[2] - (e.touches[0].clientX - touch[0]) / big.offsetWidth / (SCALE - 1) * 100, touch[3] - (e.touches[0].clientY - touch[1]) / big.offsetHeight / (SCALE - 1) * 100);
+  }, { passive: true });
   stage.addEventListener('touchend', e => {
-    if (!touch || (window.visualViewport && visualViewport.scale > 1.05)) return;
+    if (!touch || zoomed || playing || (window.visualViewport && visualViewport.scale > 1.05)) return;
     const dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
     touch = null;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
@@ -358,6 +501,9 @@
     if (!ready) return;
     if (location.hash && !location.hash.startsWith('#/')) return; // plain in-page links
     let [tab = '', id = ''] = location.hash.slice(2).split(/\/(.*)/s).map(s => { try { return decodeURIComponent(s); } catch { return ''; } });
+    if (tab.startsWith('picks=') && tab === ownPage && !id && tab !== picksTab()) { // a like was taken back on this page
+      tab = picksTab(); history.replaceState(null, '', `#/${tab}`);
+    }
     if (tab && !findTab(tab)) { tab = ''; id = ''; }
     if (tab) opening('tabs', findTab(tab).name);
     const first = drawn === null;

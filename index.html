@@ -77,19 +77,25 @@
 </footer>
 
 <dialog id="viewer" aria-label="Photograph">
-  <div class="stage"><img alt="" draggable="false"><span class="mark" aria-hidden="true"></span></div>
-  <div class="bar">
+  <div class="bar top">
     <button type="button" data-do="close">Close</button>
     <span class="where"></span>
-    <button type="button" data-do="prev" aria-label="Previous photograph">Previous</button>
-    <button type="button" data-do="next" aria-label="Next photograph">Next</button>
     <button type="button" data-share="photo">Share</button>
+  </div>
+  <div class="stage"><img alt="" draggable="false"><span class="mark" aria-hidden="true"></span></div>
+  <div class="bar tools">
+    <button type="button" data-do="prev" aria-label="Previous photograph">Previous</button>
+    <button type="button" data-do="like" aria-pressed="false"><span class="heart" aria-hidden="true"></span>Like</button>
+    <button type="button" data-do="zoom" aria-pressed="false">Zoom</button>
+    <button type="button" data-do="play">Slideshow</button>
+    <button type="button" data-do="next" aria-label="Next photograph">Next</button>
   </div>
 </dialog>
 <dialog id="player" aria-label="Reel">
   <div class="screen"></div>
   <div class="bar"><span class="where"></span><button type="button" data-do="close">Close</button></div>
 </dialog>
+<a id="shortlist" class="button" hidden></a>
 <div id="toast" role="status"></div>
 
 <script src="config.js"></script>
