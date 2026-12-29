@@ -4,26 +4,34 @@
   const api = window.SITE.api, form = $('#book'), F = form.elements, wait = $('#wait');
   const rupees = n => '₹' + n.toLocaleString('en-IN'), clock = h => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`, need = p => Math.ceil(p.minutes / 60);
   const long = m => m < 60 ? `${m} minutes` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hour${m > 60 ? 's' : ''}`;
+  const short = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
   const day = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  let B, hour = null;
+  let B, hour = null, extra = null; // extra: an offer opened with a code
 
   const pack = () => B.packages[+(form.querySelector('[name=pack]:checked')?.value ?? -1)];
   const has = a => !!pack()?.points.some(p => p.toLowerCase() === a.name.toLowerCase());
   const addons = () => B.addons.flatMap((a, i) => { const box = $(`#x${i}`); return box.checked && !has(a) ? [{ name: a.name, price: a.price, n: +($(`#n${i}`)?.value || 1) }] : []; });
-  const total = () => (pack()?.price || 0) + addons().reduce((t, a) => t + a.price * a.n, 0);
+  const discount = (o, p) => !o.all && !o.packs.includes(p.name) ? 0 : o.kind === 'percent' ? Math.round(p.price * o.value / 100) : Math.min(o.value, p.price);
+  /** The best offer for a package: one offer for each booking. */
+  const best = p => (p ? [...B.offers, ...(extra ? [extra.offer] : [])] : []).map(o => ({ o, off: discount(o, p) })).filter(x => x.off).sort((a, b) => b.off - a.off)[0];
+  const total = () => (pack()?.price || 0) - (best(pack())?.off || 0) + addons().reduce((t, a) => t + a.price * a.n, 0);
 
   function start(data) {
     if (data.closed) { wait.replaceChildren('Online booking is closed right now. ', el('a', { href: '../#contact', textContent: 'Send me a message instead.' })); return; }
     B = data;
     $('.packs').replaceChildren(...B.packages.map((p, i) => el('label', { className: 'pack' },
       el('input', { type: 'radio', name: 'pack', value: i, required: true }),
-      el('b', {}, p.name, ...(p.best ? [el('em', { textContent: 'Most picked' })] : [])), el('span', { className: 'price', textContent: rupees(p.price) }),
+      el('b', {}, p.name, ...(p.best ? [el('em', { textContent: 'Most picked' })] : [])), el('span', { className: 'price' }),
       el('span', { textContent: `${p.who ? p.who + '. ' : ''}${long(p.minutes)}.` }), el('span', { className: 'in', textContent: p.points.map((x, n) => n && /^.[a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).join(', ') }))));
     $('#extras').hidden = !B.addons.length;
     $('.extras').replaceChildren(...B.addons.map((a, i) => el('div', { className: 'extra' },
       el('label', {}, el('input', { type: 'checkbox', id: `x${i}` }), el('span', { textContent: a.name })),
       ...(a.max > 1 ? [el('select', { id: `n${i}`, ariaLabel: `How many: ${a.name}`, hidden: true }, ...Array.from({ length: a.max }, (_, n) => el('option', { textContent: n + 1 })))] : []),
       el('span', { className: 'price' }))));
+    $('#deals').hidden = !B.offers.length;
+    $('#deals').replaceChildren(...B.offers.map(o => el('li', {}, el('b', { textContent: `${o.name}: ${o.kind === 'percent' ? o.value + '%' : rupees(o.value)} off` }), ` ${o.all ? 'every package' : o.packs.join(' and ')}${o.until ? `, if you book by ${short(o.until)}` : ''}.`)));
+    $('.code').hidden = !B.codes;
+    if (B.payNow) $('#how').textContent = 'Choose a package and ask for a time. You get a QR code for the advance, and I confirm on WhatsApp.';
     F.age.append(...B.ages.map(t => el('option', { textContent: t }))); F.purpose.append(...B.purposes.map(t => el('option', { textContent: t })));
     F.date.min = B.from; F.date.max = B.to;
     const list = (box, lines) => { box.hidden = !lines.length; $('ul', box).replaceChildren(...lines.map(t => el('li', { textContent: t }))); };
@@ -42,6 +50,10 @@
 
   function show() {
     const p = pack(), date = F.date.value, said = $('#when-said');
+    all('.pack').forEach((row, i) => {
+      const k = B.packages[i], d = best(k), price = $('.price', row);
+      price.replaceChildren(...(d ? [el('s', { textContent: rupees(k.price), ariaLabel: `Usual price ${rupees(k.price)}` }), rupees(k.price - d.off)] : [rupees(k.price)]));
+    });
     B.addons.forEach((a, i) => {
       const box = $(`#x${i}`), row = box.closest('.extra'), n = $(`#n${i}`), inside = has(a);
       row.classList.toggle('has', inside); box.disabled = inside; if (n) n.hidden = inside || !box.checked;
@@ -59,15 +71,32 @@
     $('.sum dl').replaceChildren(...lines(true));
     $('.total output').textContent = p ? rupees(total()) : '';
     $('.total').hidden = !p;
-    $('.advance').textContent = p ? `After I confirm: ${rupees(Math.ceil(total() / 2))} in advance, the rest on the shoot day.` : 'Choose a package to see the price.';
+    $('.advance').textContent = p ? `${B.payNow ? 'Advance by UPI' : 'After I confirm, by UPI'}: ${rupees(Math.ceil(total() / 2))}. The rest is paid on the shoot day.` : 'Choose a package to see the price.';
   }
   function lines(prices) {
     const p = pack(), row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b })), out = [];
     if (p) out.push(row(p.name, prices ? rupees(p.price) : long(p.minutes)));
+    const d = prices && best(p); if (d) out.push(row(d.o.name, '−' + rupees(d.off)));
     addons().forEach(a => out.push(row(a.n > 1 ? `${a.name}, ${a.n}` : a.name, prices ? rupees(a.price * a.n) : 'Extra')));
     if (F.date.value && hour !== null) out.push(row('Day', day(F.date.value)), row('Time', clock(hour)));
     return out;
   }
+
+  const code = $('#code'), codeSaid = t => { $('#code-said').textContent = t; };
+  $('#use-code').onclick = async () => {
+    const typed = code.value.trim();
+    if (!typed) { extra = null; codeSaid('Type the code first.'); show(); return code.focus(); }
+    codeSaid('Checking…');
+    try {
+      const got = await post({ offer: typed });
+      extra = got.offer ? { code: typed, offer: got.offer } : null; show();
+      const p = pack(), mine = extra && (p ? discount(extra.offer, p) : 1);
+      codeSaid(!extra ? 'This code is not valid now.' : !mine ? `This code is for ${extra.offer.packs.join(' and ')}.` : p && best(p).o !== extra.offer ? 'You already have a better offer.' : 'Code added.');
+    } catch (err) { console.error(err); codeSaid('The code could not be checked. Try again.'); }
+  };
+  code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#use-code').click(); } };
+  code.oninput = e => { e.stopPropagation(); if (extra) { extra = null; show(); } codeSaid(''); };
+  const post = async m => (await fetch(api, { method: 'POST', body: JSON.stringify(m) })).json();
 
   form.addEventListener('input', e => {
     if (e.target.name === 'hour') hour = +e.target.value;
@@ -96,16 +125,17 @@
     const bad = problem();
     if (bad) { bad[1].setAttribute('aria-invalid', 'true'); say(bad[2]); bad[1].focus(); bad[1].closest('label, fieldset').scrollIntoView({ block: 'center' }); return; }
     const b = $('[type=submit]', form), p = pack(), text = ['date', 'name', 'phone', 'email', 'age', 'gender', 'purpose', 'insta', 'referral', 'note', 'website'];
-    const m = { pack: p.name, price: p.price, addons: addons(), hour, guest: F.guest.checked, agree: F.agree.checked, show: F.show.checked, parentAgrees: F.parentAgrees.checked && F.parentAgrees.required, parent: F.parent.required ? F.parent.value : '' };
+    const m = { pack: p.name, price: p.price, addons: addons(), hour, off: best(p)?.off || 0, code: extra ? extra.code : '', guest: F.guest.checked, agree: F.agree.checked, show: F.show.checked, parentAgrees: F.parentAgrees.checked && F.parentAgrees.required, parent: F.parent.required ? F.parent.value : '' };
     text.forEach(k => { m[k] = F[k].value; });
     if (!$('.model').hidden) { m.career = F.career.value; m.college = F.college.value; }
     b.disabled = true; b.textContent = 'Sending…'; say('');
     let got;
-    try { got = await (await fetch(api, { method: 'POST', body: JSON.stringify({ booking: m }) })).json(); } catch (err) { console.error(err); got = { error: 'failed' }; }
+    try { got = await post({ booking: m }); } catch (err) { console.error(err); got = { error: 'failed' }; }
     b.disabled = false; b.textContent = 'Ask for this slot';
-    if (got.ok) return done(got.ref);
+    if (got.ok) return done(got.ref, got.pay);
+    if (got.error === 'code') { extra = null; codeSaid(''); code.value = ''; show(); }
     if (['taken', 'shut', 'hours', 'changed'].includes(got.error)) await again(got.error);
-    say({ taken: 'Someone else just got this time. Choose another one; your other answers are still here.', shut: 'This day is closed now. Choose another day.', hours: 'This time does not fit. Choose another one.', date: 'Choose another day.',
+    say({ taken: 'Someone else just got this time. Choose another one; your other answers are still here.', code: 'Your offer code has ended. Check the new total and send again.', shut: 'This day is closed now. Choose another day.', hours: 'This time does not fit. Choose another one.', date: 'Choose another day.',
       changed: 'The packages or prices have just changed. Please check your choice and send again.', missing: 'Something is missing. Check your answers and send again.', closed: 'Online booking is closed right now.', busy: 'Too many requests right now. Please try again in an hour.' }[got.error]
       || `The request was not sent. Your answers are still here, so please try again${B.whatsapp ? ', or message me on WhatsApp' : ''}.`);
   };
@@ -121,12 +151,41 @@
       show();
     } catch (err) { console.error(err); }
   }
-  function done(ref) {
+  /* The payment page of one booking. Its private link is book/#pay=… */
+  const upiLink = d => `upi://pay?pa=${encodeURIComponent(d.upi)}&pn=${encodeURIComponent(d.payee)}&am=${d.advance.toFixed(2)}&cu=INR&tn=${d.ref}`;
+  function payBox(d) {
+    const copy = el('button', { type: 'button', className: 'link', textContent: 'Copy UPI ID' }), code = el('div', { className: 'qr' });
+    code.innerHTML = QR.svg(upiLink(d));
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(d.upi); copy.textContent = 'Copied'; } catch { copy.textContent = 'Press and hold the ID to copy it'; } setTimeout(() => { copy.textContent = 'Copy UPI ID'; }, 3000); };
+    return el('div', { className: 'paying' }, code, el('div', {},
+      el('p', { className: 'amount', textContent: rupees(d.advance) }), el('p', { textContent: `Advance for booking ${d.ref}. Scan with any UPI app; the amount is already filled in.` }),
+      ...(matchMedia('(pointer: coarse)').matches ? [el('a', { className: 'button', href: upiLink(d), textContent: 'Pay with a UPI app' })] : []),
+      el('p', { className: 'upi' }, el('span', { textContent: d.upi }), ' ', copy),
+      ...(d.whatsapp ? [el('p', {}, el('a', { className: 'link', target: '_blank', rel: 'noopener', textContent: 'I have paid, send the screenshot on WhatsApp', href: `https://wa.me/${d.whatsapp}?text=${encodeURIComponent(`Hi, I have paid ${rupees(d.advance)} for booking ${d.ref}. Here is the screenshot.`)}` }))] : [])));
+  }
+  async function openPay(link) {
+    const box = $('#pay'); wait.textContent = 'Opening your booking…'; wait.hidden = false;
+    try {
+      const d = await post({ pay: link });
+      if (d.error) { wait.replaceChildren('This payment link does not work. ', el('a', { href: '../#contact', textContent: 'Send me a message.' })); return; }
+      const say = { new: ['Waiting for my reply', 'I have not confirmed this time yet. Please do not pay now. This page shows the QR code after I confirm.'], confirmed: ['Your time is confirmed', d.upi ? 'Pay the advance to hold the slot.' : 'I will send you the payment details on WhatsApp.'], paid: ['Advance received', 'Thank you. See you at the shoot.'], done: ['This shoot is done', 'Thank you.'], cancelled: ['This booking is cancelled', 'Please do not pay. Message me if this is a mistake.'] }[d.status];
+      if (d.status === 'new' && d.upi) { say[0] = 'Pay your advance'; say[1] = 'I confirm your time on WhatsApp after I receive it.'; }
+      const row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }));
+      box.replaceChildren(el('h1', { textContent: say[0] }), el('p', { textContent: say[1] }), ...(d.upi ? [payBox(d)] : []), el('dl', {}, row('Booking number', d.ref), row('Package', d.pack), row('Day', day(d.date)), row('Time', clock(d.hour)), row('Total', rupees(d.total)), ...(d.status === 'paid' ? [row('Left to pay on the shoot day', rupees(d.total - d.advance))] : [])));
+      wait.hidden = true; box.hidden = false;
+    } catch (err) { console.error(err); wait.replaceChildren(el('span', { textContent: 'Your booking did not load. Check your connection, then try again.' }), el('br'), el('button', { className: 'button', type: 'button', textContent: 'Try again', onclick: () => openPay(link) })); }
+  }
+
+  function done(ref, link) {
     const box = $('#sent'), name = F.name.value.trim();
     $('.ref').textContent = `Your booking number is ${ref}`;
     $('dl', box).replaceChildren(...lines(false), el('div', {}, el('dt', { textContent: 'Total' }), el('dd', { textContent: rupees(total()) })));
     const wa = $('a.button', box); wa.hidden = !B.whatsapp;
     wa.href = `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(`Hi, I am ${name}. I asked for a ${pack().name} shoot on ${day(F.date.value)} at ${clock(hour)}. My booking number is ${ref}.`)}`;
+    if (B.payNow && link) {
+      $('#next').textContent = 'Pay the advance now. I confirm your time on WhatsApp after I receive it.';
+      post({ pay: link }).then(d => { if (d.upi) $('#next').after(payBox(d)); }).catch(console.error);
+    }
     form.hidden = true; $('main > header').hidden = true; box.hidden = false; box.focus({ preventScroll: true }); scrollTo(0, 0);
   }
 
@@ -142,5 +201,7 @@
       wait.replaceChildren(el('span', { textContent: 'The booking page did not load. Check your connection, then try again.' }), el('br'), el('button', { className: 'button', type: 'button', textContent: 'Try again', onclick: open }));
     }
   }
-  open();
+  const payLink = () => /^#pay=([\w-]+)$/.exec(location.hash)?.[1];
+  addEventListener('hashchange', () => location.reload());
+  if (payLink()) { $('main > header').hidden = true; openPay(payLink()); } else open();
 })();

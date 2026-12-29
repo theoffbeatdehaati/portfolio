@@ -21,7 +21,8 @@
 <main>
   <header>
     <h1>Book a portfolio shoot</h1>
-    <p>Choose a package and ask for a time. I check it and confirm on WhatsApp. You pay nothing until then.</p>
+    <p id="how">Choose a package and ask for a time. I check it and confirm on WhatsApp. You pay nothing until then.</p>
+    <ul id="deals" aria-label="Offers" hidden></ul>
   </header>
   <p id="wait" role="status">Opening the booking page…</p>
 
@@ -69,6 +70,7 @@
       <div class="sum">
         <h2>Your booking</h2>
         <dl></dl>
+        <div class="code" hidden><label>Offer code <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"></label><button class="link" type="button" id="use-code">Use code</button><p id="code-said" role="status"></p></div>
         <p class="total"><span>Total</span><output></output></p>
         <p class="advance"></p>
       </div>
@@ -80,13 +82,16 @@
   <section id="sent" tabindex="-1" hidden>
     <h2>Request sent</h2>
     <p class="ref"></p>
-    <p>This slot is yours only after I confirm it on WhatsApp. Please do not pay anything before that.</p>
+    <p id="next">This slot is yours only after I confirm it on WhatsApp. I will send you a payment link with a QR code then. Please do not pay anything before that.</p>
     <dl></dl>
     <div class="actions"><a class="button" target="_blank" rel="noopener">Tell me on WhatsApp</a><a class="button quiet" href="../">Back to the photographs</a></div>
     <div class="ready"><h3>What to bring and prepare</h3><ul></ul></div>
   </section>
+
+  <section id="pay" tabindex="-1" hidden></section>
 </main>
 <script src="../config.js"></script>
+<script src="qr.js"></script>
 <script src="book.js"></script>
 </body>
 </html>
