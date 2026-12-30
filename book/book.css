@@ -115,3 +115,4 @@ dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeri
 .upi { margin-top: 14px; }
 .upi span { user-select: all; margin-right: 12px; font-weight: 500; overflow-wrap: anywhere; }
 @media (max-width: 620px) { .paying { grid-template-columns: minmax(0, 1fr); } .qr { max-width: 300px; } }
+#next, .said { white-space: pre-line; }

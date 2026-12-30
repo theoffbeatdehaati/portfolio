@@ -158,7 +158,7 @@
     let got;
     try { got = await post({ booking: m }); } catch (err) { console.error(err); got = { error: 'failed' }; }
     b.disabled = false; b.textContent = 'Ask for this slot';
-    if (got.ok) return done(got.ref, got.pay);
+    if (got.ok) return done(got.ref, got.pay, got.said || {});
     if (got.error === 'code') { extra = null; codeSaid(''); code.value = ''; show(); }
     if (['taken', 'shut', 'hours', 'changed'].includes(got.error)) await again(got.error);
     say({ taken: 'Someone else just got this time. Choose another one; your other answers are still here.', code: 'Your offer code has ended. Check the new total and send again.', shut: 'This day is closed now. Choose another day.', hours: 'This time is not open any more. Choose another one.', date: 'Choose another day.',
@@ -187,29 +187,28 @@
       el('p', { className: 'amount', textContent: rupees(d.advance) }), el('p', { textContent: `Advance for booking ${d.ref}. Scan with any UPI app; the amount is already filled in.` }),
       ...(matchMedia('(pointer: coarse)').matches ? [el('a', { className: 'button', href: upiLink(d), textContent: 'Pay with a UPI app' })] : []),
       el('p', { className: 'upi' }, el('span', { textContent: d.upi }), ' ', copy),
-      ...(d.whatsapp ? [el('p', {}, el('a', { className: 'link', target: '_blank', rel: 'noopener', textContent: 'I have paid, send the screenshot on WhatsApp', href: `https://wa.me/${d.whatsapp}?text=${encodeURIComponent(`Hi, I have paid ${rupees(d.advance)} for booking ${d.ref}. Here is the screenshot.`)}` }))] : [])));
+      ...(d.whatsapp ? [el('p', {}, el('a', { className: 'link', target: '_blank', rel: 'noopener', textContent: 'I have paid, send the screenshot on WhatsApp', href: `https://wa.me/${d.whatsapp}?text=${encodeURIComponent(d.proof)}` }))] : [])));
   }
   async function openPay(link) {
     const box = $('#pay'); wait.textContent = 'Opening your booking…'; wait.hidden = false;
     try {
       const d = await post({ pay: link });
       if (d.error) { wait.replaceChildren('This payment link does not work. ', el('a', { href: '../#contact', textContent: 'Send me a message.' })); return; }
-      const say = { new: ['Waiting for my reply', 'I have not confirmed this time yet. Please do not pay now. This page shows the QR code after I confirm.'], confirmed: ['Your time is confirmed', d.upi ? 'Pay the advance to hold the slot.' : 'I will send you the payment details on WhatsApp.'], paid: ['Advance received', 'Thank you. See you at the shoot.'], done: ['This shoot is done', 'Thank you.'], cancelled: ['This booking is cancelled', 'Please do not pay. Message me if this is a mistake.'] }[d.status];
-      if (d.status === 'new' && d.upi) { say[0] = 'Pay your advance'; say[1] = 'I confirm your time on WhatsApp after I receive it.'; }
+      const head = d.status === 'new' && d.upi ? 'Pay your advance' : { new: 'Waiting for my reply', confirmed: 'Your time is confirmed', paid: 'Advance received', done: 'This shoot is done', cancelled: 'This booking is cancelled' }[d.status];
       const row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }));
-      box.replaceChildren(el('h1', { textContent: say[0] }), el('p', { textContent: say[1] }), ...(d.upi ? [payBox(d)] : []), el('dl', {}, row('Booking number', d.ref), row('Package', d.pack), row('Day', day(d.date)), row('Time', clock(d.hour)), row('Total', rupees(d.total)), ...(d.status === 'paid' ? [row('Left to pay on the shoot day', rupees(d.left ?? d.total - d.advance))] : [])));
+      box.replaceChildren(el('h1', { textContent: head }), el('p', { className: 'said', textContent: d.text }), ...(d.upi ? [payBox(d)] : []), el('dl', {}, row('Booking number', d.ref), row('Package', d.pack), row('Day', day(d.date)), row('Time', clock(d.hour)), row('Total', rupees(d.total)), ...(d.status === 'paid' ? [row('Left to pay on the shoot day', rupees(d.left ?? d.total - d.advance))] : [])));
       wait.hidden = true; box.hidden = false;
     } catch (err) { console.error(err); wait.replaceChildren(el('span', { textContent: 'Your booking did not load. Check your connection, then try again.' }), el('br'), el('button', { className: 'button', type: 'button', textContent: 'Try again', onclick: () => openPay(link) })); }
   }
 
-  function done(ref, link) {
-    const box = $('#sent'), name = F.name.value.trim();
+  function done(ref, link, said) {
+    const box = $('#sent');
     $('.ref').textContent = `Your booking number is ${ref}`;
     $('dl', box).replaceChildren(...lines(false), el('div', {}, el('dt', { textContent: 'Total' }), el('dd', { textContent: rupees(total()) })));
     const wa = $('a.button', box); wa.hidden = !B.whatsapp;
-    wa.href = `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(`Hi, I am ${name}. I asked for a ${pack().name.replace(/ shoot$/i, '')} shoot on ${day(F.date.value)} at ${clock(hour)}. My booking number is ${ref}.`)}`;
+    wa.href = `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(said.hello || `Hi, my booking number is ${ref}.`)}`;
+    if (said.sent) $('#next').textContent = said.sent; // these texts are written on the admin page
     if (B.payNow && link) {
-      $('#next').textContent = 'Pay the advance now. I confirm your time on WhatsApp after I receive it.';
       post({ pay: link }).then(d => { if (d.upi) $('#next').after(payBox(d)); }).catch(console.error);
     }
     form.hidden = true; $('main > header').hidden = true; box.hidden = false; box.focus({ preventScroll: true }); scrollTo(0, 0);
